@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -393,7 +394,7 @@ func TestSSL(t *testing.T) {
 }
 func TestRankAndLimit(t *testing.T) {
 	r := garage.Rank([]garage.Candidate{{ID: "a", DistanceM: 400, Price: 50}, {ID: "b", DistanceM: 4000, Price: 50, AvgRating: 5, Reviews: 1}}, 5000, garage.DefaultWeights)
-	if r[0].ID != "a" || r[0].Score != r[0].Score {
+	if r[0].ID != "a" || math.IsNaN(r[0].Score) {
 		t.Fatal(r)
 	}
 	rdb := testRedis()
