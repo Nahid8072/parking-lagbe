@@ -29,6 +29,26 @@ jobs:
       - run: npx expo lint
       - run: npx expo install --check
       - run: npx expo export -p web
+        env:
+          EXPO_PUBLIC_SHOW_PARTS: 1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Check every screen
+        env:
+          # The server reads this when it runs, the browser's code when it is built.
+          EXPO_PUBLIC_SHOW_PARTS: 1
+          WEB_URL: http://localhost:8090
+          AUDIT: quick
+        run: |
+          npx expo serve --port 8090 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$WEB_URL"
+          npx playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screens
+          path: |
+            app/e2e/report
+            app/e2e/shots
 
   services:
     runs-on: ubuntu-latest

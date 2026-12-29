@@ -11,7 +11,7 @@ States: Not started, In progress, Partial, Done.
 | 1 | Project setup | Done | 2026-12-29 |
 | 2 | Database | Partial | |
 | 3 | Go services, Redis and gateway | Done | 2026-12-29 |
-| 4 | Website foundation and design system | Not started | |
+| 4 | Website foundation and design system | Done | 2026-12-29 |
 | 5 | Sign-in, roles and profile | Not started | |
 | 6 | Garage management | Not started | |
 | 7 | Map, location and discovery | Not started | |
@@ -41,12 +41,14 @@ States: Not started, In progress, Partial, Done.
 | Refund rules | **Open. Needed before Step 9.** | |
 | Pilot payments | **Open. Needed before Step 14.** Test payments are recommended, so no real money moves. | |
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
+| Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
 | Email sending service | **Open. Needed before Step 14.** | |
 
 ## Waiting on the user
 
 - Protect `main` on GitHub, so changes arrive through pull requests.
-- Merge Steps 1, 2 and 3, in that order. Each branch is built on the one before, because none is on `main` yet. No pull request is open.
+- A logo, if there is one. Until then the simple "P" mark is used.
+- Merge Steps 1, 2, 3 and 4, in that order. Each branch is built on the one before, because none is on `main` yet. No pull request is open.
 - For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
@@ -55,6 +57,8 @@ States: Not started, In progress, Partial, Done.
 - On this Windows computer the local `supabase_vector` container (log collection) keeps restarting. Nothing here uses it.
 - The gateway answers in plain text, not JSON, for an address that no service owns, or when no copy is running. The website must show its general error then.
 - `eslint` 9 is marked as no longer supported, but it is the version `expo lint` installs for SDK 58.
+- The browser's code gets `EXPO_PUBLIC_` settings when it is built, but the web server reads them when it runs. Set the same values for both, also in Step 14, or the two show different pages.
+- React's `useId` gives other values on the server than in the browser, because Expo starts the page inside `#root`. The development server warns about it. Production shows no error.
 
 ## Log
 
@@ -87,6 +91,43 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 4: Website foundation and design system (2026-12-29) - Done
+
+**Done**
+- 4.1 Packages added, unused template packages removed, `@types/react-dom` added
+- 4.2 `+html.tsx`, manifest, icons (a simple "P", no logo was given), Inter and a ৳ sign font in `public/fonts`
+- 4.3 `theme.ts`
+- 4.4 Shared parts in `src/components/ui`, browser-only code in `src/components/browser`
+- 4.5 `/dev/parts`, only with `EXPO_PUBLIC_SHOW_PARTS=1`. Without it the page says "Page not found".
+- 4.6 `supabase.ts`, `api.ts`, `errors.ts`, `queryClient.ts`
+- 4.7 `formatBDT()` and `formatDhaka()` in `src/lib/format.ts`
+- 4.8 Customer tabs at `/`, owner tabs at `/owner`, `/sign-in`, and a sidebar from 1024 px. The screens are empty states for now.
+- 4.9 Audit of 13 pages, plus `overlay`, `navigation` and `format` tests, also in CI
+
+**Checks** (Chromium and WebKit, production build)
+- Passed: `tsc`, `expo lint`, `expo install --check`, `expo export -p web`
+- Passed: quick audit and all behaviour tests, 61 in each browser
+- Passed: audit at all 11 sizes, 143 in each browser. It ran before the last change, to icon shapes and the greatest button width. The quick audit ran after it.
+- Passed: an open sheet locks the page behind. Escape, backdrop, close button, Back and a drag close it, and focus returns.
+- Passed: with reduced motion nothing slides or scales
+- Passed: no `$` amount, and no colour or z-index value outside `theme.ts`
+- First page JavaScript: **344 KB** gzip, limit 550. Supabase is not in it yet, because no screen uses it. A trial build with it came to about 414 KB.
+- Looked at by eye: phone and desktop pages, all parts, open sheets
+- Not run: a real phone, the on-screen keyboard, and safe areas on a phone with a notch
+- Not run: `api.ts` and `supabase.ts` against a real service. No screen calls them until Step 5.
+- Not run: CI on GitHub, because no pull request is open
+
+**Different from the guide**
+- The reference `+html.tsx` was too old for SDK 58: pages had no styles, titles or scripts. Fixed there too.
+- Page titles use React's `<title>`, because `expo-router/head` leaves them out of the first HTML
+- `TabShell` is kept out of the React Compiler. With it, tapping a tab changed the address but not the screen.
+
+**For the next step**
+- Every screen uses `Page`. Put a page without tabs outside the `(tabs)` folder, and add each new page to `e2e/pages.ts`.
+- Nothing protects the owner or customer pages yet. Step 5 does that.
+- `TabShell` has an `unread` list for the dot on a tab. Nothing uses it yet, and it has not been looked at.
+- Set `EXPO_PUBLIC_SHOW_PARTS=1` for both `expo export` and `expo serve` before an audit
 
 ### Step 3: Go services, Redis and gateway (2026-12-29) - Done
 
