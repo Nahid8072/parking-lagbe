@@ -44,3 +44,24 @@ jobs:
           cache-dependency-path: services/go.sum
       - run: go vet ./...
       - run: go build ./...
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/go.mod
+          cache-dependency-path: services/go.sum
+      - run: docker compose up -d redis
+      - run: npx --yes supabase@3.8.0 start -x studio,postgres-meta,logflare,vector,imgproxy,edge-runtime,mailpit,supavisor
+      - run: npx --yes supabase@3.8.0 db reset
+      - name: Run every test
+        working-directory: services
+        run: |
+          key="$(npx --yes supabase@3.8.0 status --workdir .. -o json | jq -er .PUBLISHABLE_KEY)"
+          SUPABASE_PUBLISHABLE_KEY="$key" go test -race ./...
