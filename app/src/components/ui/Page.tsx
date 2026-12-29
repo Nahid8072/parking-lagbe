@@ -1,4 +1,4 @@
-import { useScrollToTop } from 'expo-router';
+import { router, useScrollToTop, type Href } from 'expo-router';
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useReducedMotion } from '@/components/browser/useReducedMotion';
 import { data } from '@/lib/web';
 import { space } from '@/theme';
 
+import { IconButton } from './IconButton';
 import { Txt } from './Txt';
 
 type Props = {
@@ -16,12 +17,18 @@ type Props = {
   /** Replaces the plain heading. It must contain a heading of level 1. */
   header?: ReactNode;
   children?: ReactNode;
+  /** Shows a back button. The address is for people who came here directly and have nothing to go back to. */
+  back?: Href;
+  /** For forms and menus: at most 480 px wide, in the middle. */
+  narrow?: boolean;
   /** An ActionBar. It stays in view under the scrolling content. */
   bar?: ReactNode;
 };
 
+export const goBack = (otherwise: Href) => (router.canGoBack() ? router.back() : router.replace(otherwise));
+
 /** One screen: its title, a scrolling area and the usual padding. */
-export function Page({ title, header, children, bar }: Props) {
+export function Page({ title, header, children, back, narrow = false, bar }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const toTop = useRef({ scrollToTop: () => {} });
   const reduced = useReducedMotion();
@@ -36,12 +43,19 @@ export function Page({ title, header, children, bar }: Props) {
       <PageTitle>{title}</PageTitle>
       <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={{ paddingTop: top }}>
         <View role="main" {...data({ page: '', enter: '' })} style={styles.content}>
+          <View style={[styles.column, narrow && styles.narrow]}>
+          {back && (
+            <View style={styles.back}>
+              <IconButton icon="arrow-left" label="Back" onPress={() => goBack(back)} />
+            </View>
+          )}
           {header ?? (
             <Txt variant="title" headingLevel={1}>
               {title}
             </Txt>
           )}
           {children}
+          </View>
         </View>
       </ScrollView>
       {bar}
@@ -52,5 +66,9 @@ export function Page({ title, header, children, bar }: Props) {
 const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0 },
   scroll: { flex: 1 },
-  content: { gap: space.lg },
+  content: { alignItems: 'center' },
+  column: { width: '100%', gap: space.lg },
+  narrow: { maxWidth: 480 },
+  // The arrow lines up with the text below it, not the edge of its touch area.
+  back: { marginLeft: -10, marginBottom: -space.sm, alignSelf: 'flex-start' },
 });

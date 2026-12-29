@@ -1,10 +1,10 @@
-import { EmptyState } from '@/components/ui/Message';
-import { Page } from '@/components/ui/Page';
+import { SignedInOnly } from '@/components/nav/SignedInOnly';
+import ProfileScreen from '@/features/account/ProfileScreen';
 
-export default function ProfileScreen() {
+export default function ProfileTab() {
   return (
-    <Page title="Profile">
-      <EmptyState icon="user" title="You are not signed in" text="Sign in to see your profile." action={{ label: 'Sign in', href: '/sign-in' }} />
-    </Page>
+    <SignedInOnly title="Profile" icon="user" text="Sign in to see your profile and your vehicles.">
+      <ProfileScreen />
+    </SignedInOnly>
   );
 }
