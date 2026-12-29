@@ -11,16 +11,18 @@ States: Not started, In progress, Partial, Done.
 | 1 | Project setup | Not started | |
 | 2 | Database | Not started | |
 | 3 | Go services, Redis and gateway | Not started | |
-| 4 | App foundation | Not started | |
+| 4 | Website foundation and design system | Not started | |
 | 5 | Sign-in, roles and profile | Not started | |
 | 6 | Garage management | Not started | |
 | 7 | Map, location and discovery | Not started | |
 | 8 | Booking | Not started | |
 | 9 | Payment | Not started | |
 | 10 | Reviews | Not started | |
-| 11 | Dashboards and notifications | Not started | |
-| 12 | Full testing | Not started | |
-| 13 | Deployment | Not started | |
+| 11 | Home, dashboards and notifications | Not started | |
+| 12 | Full mobile UI and speed audit | Not started | |
+| 13 | Full functional testing | Not started | |
+| 14 | Pilot with real users | Not started | |
+| 15 | Learn, then open to everyone | Not started | |
 
 ## Decisions
 
@@ -28,6 +30,8 @@ States: Not started, In progress, Partial, Done.
 
 | Topic | Decision | Set by |
 | --- | --- | --- |
+| Launch order | Mobile-first website, pilot with real users, public website, then Android and iOS apps | User, 2026-12-29 |
+| Rewards | Not in the first version. The PRD lists them as a future feature. | Default |
 | Billing | Round up to the next hour | Default |
 | Payment deadline | 15 minutes after booking, never later than the start | Default |
 | Overnight parking | Not supported. A booking stays within one day. | Default |
@@ -35,7 +39,9 @@ States: Not started, In progress, Partial, Done.
 | New garages | Live at once. An admin can suspend them. | Default |
 | Payment gateway | SSLCommerz | Default |
 | Refund rules | **Open. Needed before Step 9.** | |
-| Host for the Go services | **Open. Needed before Step 13.** Refunds need a fixed outgoing IP address. | |
+| Pilot payments | **Open. Needed before Step 14.** Test payments are recommended, so no real money moves. | |
+| Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
+| Email sending service | **Open. Needed before Step 14.** | |
 
 ## Waiting on the user
 

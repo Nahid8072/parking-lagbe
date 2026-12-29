@@ -1,12 +1,14 @@
 # Architecture
 
+**Current plan: a website for phone browsers first, Android and iOS later.** Notes below about phone apps apply to that later stage, described in `docs/NATIVE_APPS_LATER.md`.
+
 Background for `DEVELOPMENT_GUIDE.md`: the design, the reasons, versions and cost. Prices, limits and versions were checked on 28 December 2026.
 
 ## What differs from the PRD and the brief
 
 | Topic | PRD | This guide | Why |
 | --- | --- | --- | --- |
-| Web app | Separate Next.js app | The same Expo app, exported for web | You asked for Android, iOS and web from React with Expo. No Next.js code existed when this was written. |
+| Web app | Separate Next.js app | Expo, exported for web | The Android and iOS apps can reuse it later. The price is a heavier first load: a nearly empty build measured about 515 KB of compressed JavaScript. If the web were the only goal, Next.js would be lighter. |
 | Backend | Supabase functions | Go microservices | Your choice. Supabase still provides PostgreSQL, sign-in, file storage and realtime. |
 | Map | OpenStreetMap and Leaflet | Google Maps | Your choice. Do not mix the two: Google's terms forbid showing Places, Geocoding or Routes results on a non-Google map. |
 | Available spaces | Total minus all overlapping bookings (15.7) | Total minus the **peak** number in use at one moment | The PRD formula rejects valid bookings. With 2 spaces, bookings at 10–11 and 11–12 both overlap a 10–12 request, so it gives 0 left, although 1 space is free throughout. |
@@ -20,7 +22,7 @@ Two parts of the brief need a plain correction:
 ## Architecture
 
 ```text
-      Expo app (Android, iOS, web)
+  Website in phone browsers (Expo web)
         |                     |
         | business API        | sign-in, image upload, realtime
         v                     v
@@ -70,9 +72,9 @@ Never decide whether a space is free from the cache. The cache only draws the ma
 
 | Tool | Version | Note |
 | --- | --- | --- |
-| Node.js | 24 LTS | Expo SDK 58 needs 22.13+, 24.3+ or 26+ |
+| Node.js | 24 or 26 | Expo SDK 58 needs 22.13+, 24.3+ or 26+ |
 | Expo SDK | 58 | React Native 0.88.2, React 19.3.0. SDK 59 is in beta and expected in early January 2027. Start on 58 and upgrade after the MVP. |
-| react-native-maps | 1.29.11 | The version Expo SDK 58 recommends |
+| react-native-maps | 1.29.11 | Later, for the phone apps |
 | @vis.gl/react-google-maps | 1.10 | Web map only |
 | Go | 1.27.5 | |
 | pgx / go-redis / chi | 5.14.1 / 9.24.1 / 5.5.0 | Database, Redis and routing |
@@ -111,6 +113,8 @@ PRD section 36 leaves these open. These are the defaults and the reasons. The li
 | Position of a chosen address | Place Details Essentials | 10,000 | $5.00 |
 | Address from a map pin | Geocoding | 10,000 | $5.00 |
 
+**In a web-only launch, every map is the billed kind.** The free, unlimited map exists only in the phone apps. 10,000 loads is about 330 a day, which is plenty for a pilot but not for a busy public site. That is why search opens on the list, and the map loads only when someone opens it.
+
 To stay inside the free allowance:
 
 - **Do not set a map ID on Android or iOS.** The unlimited price applies only without one. The web map does need one.
@@ -122,36 +126,36 @@ To stay inside the free allowance:
 
 **Supabase.** Free gives 500 MB of database, 1 GB of files, 50,000 monthly users, 200 realtime connections and no backups, and it pauses a project after one week without activity. That suits development. Use Pro, from $25 a month, for production: 8 GB, daily backups, 500 realtime connections, no pausing.
 
-**Stores.** An Apple Developer account and a Google Play developer account are both paid. Check the current fees when you register.
+**Email.** Supabase's built-in email sends 2 messages an hour, only to your own team. Real users need a separate email service. After connecting one in the dashboard, the limit starts at 30 an hour and can be raised.
+
+**Stores, later.** An Apple Developer account and a Google Play developer account are both paid. Check the current fees when you register.
 
 ## How far the reference code was tested
 
 `docs/reference/` holds starter code laid out like the final repository.
 
-- **Tested:** the migrations and Go code ran on PostgreSQL 16 with PostGIS and on Redis 7, with stand-ins for the parts Supabase provides. The tests cover parallel bookings, repeated requests, opening hours, cancellation, expiry, late and double payment, event delivery, reviews, permissions and token checks. The app files passed type checking and built for the web.
-- **Not tested:** a live or local Supabase project, the SSLCommerz sandbox, Google Maps with a real key, or a phone. The Compose file is valid, but its containers were not started.
+- **Tested:** the migrations and Go code ran on PostgreSQL 16 with PostGIS and on Redis 7, with stand-ins for the parts Supabase provides. The tests cover parallel bookings, repeated requests, opening hours, cancellation, expiry, late and double payment, event delivery, reviews, permissions and token checks. The website files passed type checking and built. The screen checker ran in Chromium: a correct sample page passed at all 11 sizes, a page with deliberate faults failed at all 11, and it also ran against a real Expo page.
+- **Not tested:** a live or local Supabase project, the SSLCommerz sandbox, Google Maps with a real key, the screen checker in WebKit, or a real phone. The Compose file is valid, but its containers were not started.
 
 ## Timeline
 
-These are my estimates for a team of three or four, not measurements. The PRD estimated 11–15 weeks for a Supabase-only backend. Go services, Redis and events add roughly 3–5 weeks.
+These are estimates for a team of three or four people, not measurements.
 
 | Steps | Weeks |
 | --- | --- |
-| 1–4 Foundation | 3 |
-| 5 Sign-in and roles | 1 |
-| 6 Garages | 2 |
-| 7 Map and discovery | 2–3 |
-| 8 Booking | 2–3 |
-| 9 Payment | 2 |
-| 10 Reviews | 1 |
-| 11 Dashboards and notifications | 2 |
-| 12–13 Testing and launch | 2–3 |
-| **Total** | **17–20** |
+| 1–4 Foundation and design system | 3–4 |
+| 5–11 Features | 11–13 |
+| 12–13 UI audit and testing | 2–3 |
+| 14 Pilot, including about 2 weeks of use | 3–4 |
+| 15 Fixes and public launch | 1–2 |
+| **Total** | **20–26** |
+
+To reach real users sooner, leave these for after the pilot: vehicle management, multiple images, clustering, price and amenity filters, and email for anything except confirmations.
 
 ## Sources
 
 - Google Maps: [price list](https://developers.google.com/maps/billing-and-pricing/pricing), [billing overview](https://developers.google.com/maps/billing/overview/), [service terms on storing results](https://cloud.google.com/maps-platform/terms/maps-service-terms)
-- Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [SDK 59 beta](https://expo.dev/changelog/sdk-59-beta.md), [react-native-maps](https://docs.expo.dev/versions/v58.0.0/sdk/map-view/), [expo-maps](https://docs.expo.dev/versions/latest/sdk/maps/), [push notifications](https://docs.expo.dev/push-notifications/faq/)
-- Supabase: [pricing](https://supabase.com/pricing), [database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [signing keys](https://supabase.com/docs/guides/auth/signing-keys), [access token hook](https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook), [realtime broadcast](https://supabase.com/docs/guides/realtime/broadcast), [new-table access change](https://supabase.com/changelog/45329)
+- Expo: [SDK 58](https://expo.dev/changelog/sdk-58), [SDK 59 beta](https://expo.dev/changelog/sdk-59-beta.md), [react-native-maps](https://docs.expo.dev/versions/v58.0.0/sdk/map-view/), [expo-maps](https://docs.expo.dev/versions/latest/sdk/maps/), [push notifications](https://docs.expo.dev/push-notifications/faq/), [server rendering](https://docs.expo.dev/router/web/server-rendering/), [web apps on the home screen](https://docs.expo.dev/guides/progressive-web-apps/)
+- Supabase: [pricing](https://supabase.com/pricing), [database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [signing keys](https://supabase.com/docs/guides/auth/signing-keys), [access token hook](https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook), [realtime broadcast](https://supabase.com/docs/guides/realtime/broadcast), [new-table access change](https://supabase.com/changelog/45329), [email limits](https://supabase.com/docs/guides/auth/auth-smtp)
 - [SSLCommerz developer documentation](https://developer.sslcommerz.com/doc/v4/)
 - [Go release history](https://go.dev/doc/devel/release)
