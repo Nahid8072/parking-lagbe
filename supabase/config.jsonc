@@ -348,6 +348,14 @@
     //   }
     // },
 
+    // Puts the user's role in every token, so the Go services can read it.
+    "hook": {
+      "custom_access_token": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/account/access_token_hook"
+      }
+    },
+
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {
       // Control how many MFA factors can be enrolled at once per user.

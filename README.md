@@ -16,15 +16,25 @@ npm ci
 npx expo start --web
 ```
 
-Check the services:
+Local database, with Docker running. `db reset` deletes the local data and builds it again:
+
+```bash
+docker compose up -d redis
+npx supabase start
+npx supabase db reset
+```
+
+Check the services against it:
 
 ```bash
 cd services
 go vet ./...
-go build ./...
+go test ./...
 ```
 
-The local database and the API start working in Steps 2 and 3 of the guide.
+The sign-up and access tests are skipped unless `SUPABASE_PUBLISHABLE_KEY` holds the publishable key that `npx supabase status` prints.
+
+The API starts working in Step 3 of the guide.
 
 Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`. Never commit the copies.
 
