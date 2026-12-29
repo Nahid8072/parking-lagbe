@@ -42,6 +42,10 @@ docker compose up --build --scale booking=2
 
 Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`. Never commit the copies.
 
+## Deployment
+
+Vercel builds the website from `app/`: a merge to `main` updates the live site, and other branches get a preview address. Settings are in [app/vercel.json](app/vercel.json), and [app/api/index.js](app/api/index.js) starts the web server there. The Go services do not run on Vercel. GitHub Actions checks every pull request and every change on `main`. Vercel does not wait for those checks, so `main` must require them.
+
 ## Where things are
 
 - [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md): the build, step by step

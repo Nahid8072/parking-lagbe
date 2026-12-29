@@ -43,12 +43,15 @@ States: Not started, In progress, Partial, Done.
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
 | Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
 | Email sending service | **Open. Needed before Step 14.** | |
+| Website hosting | Vercel, deployed from `main` by its GitHub connection. This replaces the container in 14.2. The Go services still need a server. | User, 2026-12-29 |
 
 ## Waiting on the user
 
 - Protect `main` on GitHub, so changes arrive through pull requests.
+- Vercel: import `flywithcoding/parking-lagbe` with **Root Directory** `app`, from a Vercel account whose GitHub can reach the repository. The account connected to Claude Code belongs to GitHub user `SamiunAlim` and cannot see it.
+- Vercel's Hobby plan is for non-commercial use only. Choose a plan before real bookings.
 - A logo, if there is one. Until then the simple "P" mark is used.
-- Merge Steps 1, 2, 3 and 4, in that order. Each branch is built on the one before, because none is on `main` yet. No pull request is open.
+- Merge Steps 1, 2, 3 and 4 and then `vercel-deploy`, in that order. Each branch is built on the one before, because none is on `main` yet. Until then `main` has no website for Vercel to build.
 - For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
@@ -91,6 +94,25 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Website hosting on Vercel (2026-12-29) - Partial
+
+Outside the numbered steps, asked for by the user.
+
+**Done**
+- `app/vercel.json`, `app/api/index.js` and the `expo-server` package, following Expo's Vercel instructions
+- Hashed files are cached for a year. Search engines are told not to list the site (`noindex`): remove that header in Step 15.
+- CI also runs on every change to `main`
+
+**Checks**
+- Passed: `npx tsc --noEmit`, `npx expo lint`, `npx expo install --check`
+- Passed: `vercel build` in a clean copy, with CLI 48 and Node 22. The newest CLI could not load its builders on this Windows computer.
+- Passed: 61 Chromium tests (quick audit) against that build's output, served by a small local server that imitates Vercel
+- Not run: a real deployment, because the repository is not connected to Vercel
+- Not run: WebKit tests, and the changed CI file on GitHub, because it is not pushed
+
+**For the next step**
+- Set `EXPO_PUBLIC_` values in Vercel before Step 5, or sign-in fails. Never set `EXPO_PUBLIC_SHOW_PARTS` there.
 
 ### Step 4: Website foundation and design system (2026-12-29) - Done
 
