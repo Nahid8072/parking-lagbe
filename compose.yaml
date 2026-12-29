@@ -1,5 +1,6 @@
 x-service: &service
   restart: unless-stopped
+  stop_grace_period: 20s # a service takes up to 10 s to finish its requests
   depends_on: [redis]
   extra_hosts: ["host.docker.internal:host-gateway"]
   environment: &env
@@ -37,7 +38,7 @@ services:
     environment:
       <<: *env
       DATABASE_URL: ${BOOKING_DATABASE_URL}
-      PAYMENT_HOLD: 15m
+      PAYMENT_HOLD: ${PAYMENT_HOLD:-15m}
     labels:
       - traefik.enable=true
       - traefik.http.routers.booking.rule=PathPrefix(`/v1/bookings`)
