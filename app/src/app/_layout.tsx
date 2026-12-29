@@ -1,5 +1,28 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Toaster } from '@/components/browser/Toaster';
+import { OfflineBar } from '@/components/ui/OfflineBar';
+import { newQueryClient } from '@/lib/queryClient';
+import { colors } from '@/theme';
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  // One for each page load. On the server, a shared one would mix people's data.
+  const [queryClient] = useState(newQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <View style={styles.app}>
+        <OfflineBar />
+        <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }} />
+      </View>
+      <Toaster />
+    </QueryClientProvider>
+  );
 }
+
+const styles = StyleSheet.create({
+  app: { flex: 1, backgroundColor: colors.background },
+  screen: { backgroundColor: colors.background },
+});
