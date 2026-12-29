@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { authLink } from '@/components/browser/authLink';
 import { Form } from '@/components/browser/Form';
 import { LoadingPage } from '@/components/nav/LoadingPage';
 import { Button } from '@/components/ui/Button';
@@ -11,7 +10,7 @@ import { EmptyState } from '@/components/ui/Message';
 import { Notice } from '@/components/ui/Notice';
 import { Page } from '@/components/ui/Page';
 import { Txt } from '@/components/ui/Txt';
-import { minPassword, setPassword } from '@/lib/auth';
+import { finishLink, minPassword, setPassword } from '@/lib/auth';
 import { homeOf, useSession } from '@/lib/session';
 import { isNewPassword } from '@/lib/validate';
 
@@ -30,7 +29,7 @@ export default function ResetPasswordScreen() {
     setError(undefined);
     const problem = await setPassword(password);
     if (problem) return setError(problem);
-    authLink.done();
+    finishLink();
     setDone(true);
   });
 

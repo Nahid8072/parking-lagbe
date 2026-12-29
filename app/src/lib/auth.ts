@@ -77,10 +77,21 @@ export async function changePassword(email: string, current: string, password: s
   return { error: await setPassword(password) };
 }
 
-/** Whether the page was opened from an email, and whether that link worked. */
-export async function checkLink(): Promise<'good' | 'bad' | 'none'> {
-  if (authLink.get() !== 'good') return authLink.get();
-  const { error } = await supabase.auth.initialize();
-  if (error) return 'bad';
-  return (await supabase.auth.getSession()).data.session ? 'good' : 'bad';
+async function openLink(): Promise<'good' | 'bad' | 'none'> {
+  const link = authLink.get();
+  if (link === 'bad' || link === 'none') return link;
+  if (link === 'open') return (await supabase.auth.getSession()).data.session ? 'good' : 'none';
+  const { error } = await supabase.auth.setSession(link);
+  return error ? 'bad' : 'good';
+}
+
+let opened: ReturnType<typeof openLink> | undefined;
+
+/** Whether the page was opened from an email, and whether that link worked. A link is used only once. */
+export const checkLink = () => (opened ??= openLink());
+
+/** After the link did its job, so that the page asks for a new one next time. */
+export function finishLink() {
+  authLink.done();
+  opened = undefined;
 }

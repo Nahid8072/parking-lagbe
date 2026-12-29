@@ -2,8 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-import { linkPaths } from '@/components/browser/authLink';
-
 // The web server draws pages for everyone, so it never holds a session.
 const onServer = typeof window === 'undefined';
 
@@ -18,7 +16,8 @@ export const supabase = createClient(
       persistSession: !onServer,
       // Links from emails carry the session itself, so they work on any device.
       flowType: 'implicit',
-      detectSessionInUrl: Platform.OS === 'web' && !onServer && ((url, params) => linkPaths.includes(url.pathname) && !!params.access_token),
+      // authLink.ts reads them, on two pages only. Anywhere else a link could sign people in to a stranger's account.
+      detectSessionInUrl: false,
     },
   },
 );

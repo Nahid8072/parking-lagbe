@@ -34,13 +34,32 @@ go test ./...
 
 The sign-up and access tests are skipped unless `SUPABASE_PUBLISHABLE_KEY` holds the publishable key that `npx supabase status` prints.
 
+Emails that the local Supabase sends, such as the link that confirms a new account, arrive in the mailbox at http://127.0.0.1:54324.
+
 API at http://localhost:8000, with two copies of the booking service. It needs `.env`, copied from `.env.example`, and the local database running:
 
 ```bash
 docker compose up --build --scale booking=2
 ```
 
-Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`. Never commit the copies.
+Check the website. This builds it, makes a test customer and a test owner in the local database, and opens every page. It needs Supabase and the API running, and the settings below. Restart `expo serve` after each build:
+
+```bash
+cd app
+EXPO_PUBLIC_SHOW_PARTS=1 npx expo export -p web
+EXPO_PUBLIC_SHOW_PARTS=1 npx expo serve --port 8090
+```
+
+```bash
+cd app
+export WEB_URL=http://localhost:8090
+node e2e/make-accounts.mjs
+AUDIT=quick npx playwright test
+```
+
+The saved sign-ins last an hour. To sign in by hand, use the accounts at the top of [app/e2e/make-accounts.mjs](app/e2e/make-accounts.mjs).
+
+Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`, with the publishable key that `npx supabase status` prints. Never commit the copies.
 
 ## Deployment
 

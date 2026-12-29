@@ -49,6 +49,7 @@ async function account(browser: Browser, page: Page, role?: 'Rent out my garage'
   const phone = await other.newPage();
   await phone.goto(await link(email));
   await expect(heading(phone, 'Email confirmed')).toBeVisible();
+  expect(phone.url()).not.toContain('token'); // it would stay in the browser's history
   await other.close();
   return email;
 }
@@ -143,6 +144,37 @@ test('the messages of PRD 26.1, and a wrong or missing entry', async ({ page, br
   await expect(page.getByText('We sent a new link')).toBeVisible();
   await page.goto(await link(late, 2));
   await expect(heading(page, 'Email confirmed')).toBeVisible();
+});
+
+test('reading the terms keeps what was typed', async ({ page }) => {
+  await page.goto('/register');
+  await field(page, 'Full name').fill('Web Tester');
+  await page.getByRole('link', { name: 'Read the terms' }).click();
+  await expect(heading(page, 'Terms')).toBeVisible();
+  await button(page, 'Back').click();
+  await expect(field(page, 'Full name')).toHaveValue('Web Tester');
+});
+
+test('signing out everywhere ends the session on another device', async ({ page, browser }) => {
+  const email = await account(browser, page);
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const other = await context.newPage();
+  for (const p of [page, other]) {
+    await p.goto('/sign-in?next=%2Faccount%2Fsettings');
+    await signIn(p, email);
+    await expect(heading(p, 'Settings')).toBeVisible();
+  }
+  await button(page, 'Sign out on all devices Use this if you lost a phone').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
+  await pathIs(page, '/sign-in');
+  // The other device notices when its access token runs out, at most an hour later.
+  await other.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith('-auth-token'))!;
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1 }));
+  });
+  await other.reload();
+  await expect(other.getByText('Please sign in again')).toBeVisible();
+  await context.close();
 });
 
 test('a link works once, and says so afterwards', async ({ page, browser }) => {
