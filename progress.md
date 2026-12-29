@@ -12,7 +12,7 @@ States: Not started, In progress, Partial, Done.
 | 2 | Database | Partial | |
 | 3 | Go services, Redis and gateway | Done | 2026-12-29 |
 | 4 | Website foundation and design system | Done | 2026-12-29 |
-| 5 | Sign-in, roles and profile | Not started | |
+| 5 | Sign-in, roles and profile | Done | 2026-12-29 |
 | 6 | Garage management | Not started | |
 | 7 | Map, location and discovery | Not started | |
 | 8 | Booking | Not started | |
@@ -43,15 +43,19 @@ States: Not started, In progress, Partial, Done.
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
 | Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
 | Email sending service | **Open. Needed before Step 14.** | |
+| Passwords | At least 8 characters | Default |
 | Website hosting | Vercel, deployed from `main` by its GitHub connection. This replaces the container in 14.2. The Go services still need a server. | User, 2026-12-29 |
 
 ## Waiting on the user
 
 - Protect `main` on GitHub, so changes arrive through pull requests.
 - Vercel: import `flywithcoding/parking-lagbe` with **Root Directory** `app`, from a Vercel account whose GitHub can reach the repository. The account connected to Claude Code belongs to GitHub user `SamiunAlim` and cannot see it.
+- Vercel also needs the `EXPO_PUBLIC_` values of `app/.env.example` before Step 5 is merged. The Supabase library refuses to start without its two.
 - Vercel's Hobby plan is for non-commercial use only. Choose a plan before real bookings.
 - A logo, if there is one. Until then the simple "P" mark is used.
-- Merge Steps 1, 2, 3 and 4 and then `vercel-deploy`, in that order. Each branch is built on the one before, because none is on `main` yet. Until then `main` has no website for Vercel to build.
+- Merge Steps 1, 2, 3 and 4, then `vercel-deploy`, then `step-5-sign-in-profile`, in that order. Each branch is built on the one before, because none is on `main` yet. Until then `main` has no website for Vercel to build.
+- In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
+- The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
@@ -62,6 +66,8 @@ States: Not started, In progress, Partial, Done.
 - `eslint` 9 is marked as no longer supported, but it is the version `expo lint` installs for SDK 58.
 - The browser's code gets `EXPO_PUBLIC_` settings when it is built, but the web server reads them when it runs. Set the same values for both, also in Step 14, or the two show different pages.
 - React's `useId` gives other values on the server than in the browser, because Expo starts the page inside `#root`. The development server warns about it. Production shows no error.
+
+- Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
 
 ## Log
 
@@ -94,6 +100,45 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 5: Sign-in, roles and profile (2026-12-29) - Done
+
+Started while Step 2 was Partial, because the user asked for it. Everything ran on the local Supabase.
+
+**Done**
+- 5.1 `services/internal/account`: `/v1/me` and `/v1/vehicles`, also in `compose.yaml`. Unknown fields such as `role` are refused with 422.
+- 5.2 `src/features/auth`: register, sign in, forgotten and new password, confirmation. Local Supabase now asks for confirmation.
+- 5.3 Guests can open home and map. `withNext()` in `src/lib/next.ts` returns people to the same address, with its choices.
+- 5.4 `src/lib/session.ts`. Loaded data is cleared when the person changes.
+- 5.5 `src/components/nav/Guard.tsx`, used by the layouts
+- 5.6 `src/features/account`: profile, settings, change password, vehicles
+- 5.7 `app/e2e/make-accounts.mjs`. It stops if any address is not on this computer.
+
+**Checks** (Chromium and WebKit, production build)
+- Passed: register, confirm on another device, sign in, reload, sign out, and the other account tests, 16 in each browser
+- Passed: Go tests against real sign-ups. Another person's vehicle answers 404 to read, change and delete. `role` cannot be changed, by the service or by its database login.
+- Passed: a customer who opens an owner page is sent home, with the PRD message
+- Passed: 403 for a customer where an owner is needed. There is no owner endpoint before Step 6, so this used a test route with `RequireRole("owner")`.
+- Passed: every message in PRD 26.1
+- Passed: quick audit of all 32 pages, 96 checks in each browser, and the older behaviour tests
+- Passed once by hand: a suspended account cannot sign in, and is told why
+- Passed: `tsc`, `expo lint`, `expo install --check`, `go vet`
+- First page JavaScript: **438 KB** gzip, limit 550. It was 344 KB. Supabase is the main addition.
+- Not run: a real phone, a real mail app, and the online Supabase project
+- Not run: the changed CI on GitHub, because no pull request is open. The website job now starts Supabase and the API.
+
+**Different from the guide**
+- Signing out while a dialog was open left an empty page. Fixed in `overlays.ts`, for every dialog.
+- `+html.tsx` takes the tokens of an email link out of the address before the router starts, or they stay in the browser's history
+- React Hook Form checks the fields itself, without Zod, which would add to the first page
+- Added drafts of `/terms` and `/privacy`, because registration asks for consent
+
+**For the next step**
+- Forms: `FormInput` and `lib/validate.ts`. Pages with a back button: `Page` with `back` and `narrow`.
+- To leave a page from a dialog: close it, wait for `overlaysClosed()`, then go. To redirect, use `GoTo`.
+- Step 7: owners are sent away from the customer pages, but PRD 7.4 lets them browse garages. Put garage pages outside `(customer)`, or change `CustomerGuard`.
+- Step 8: send guests who book to `withNext('/sign-in', <this booking's address>)`
+- Before an audit run `make-accounts.mjs`, and restart `expo serve` after each build. More than about 4 browsers at once made tests time out here.
 
 ### Website hosting on Vercel (2026-12-29) - Partial
 
