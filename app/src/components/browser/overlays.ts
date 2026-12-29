@@ -56,6 +56,18 @@ function keepFocusInside(event: KeyboardEvent, node: HTMLElement) {
   }
 }
 
+function removeLeftOver() {
+  const leftOver = idInHistory();
+  if (leftOver === undefined || open.some((o) => o.id === leftOver)) return;
+  popsToIgnore++;
+  window.history.back();
+}
+
+/** Wait for this between closing an overlay and going to another page: both change the browser's history. */
+export async function overlaysClosed() {
+  for (let tries = 0; tries < 60 && (open.length > 0 || popsToIgnore > 0); tries++) await new Promise((done) => setTimeout(done, 16));
+}
+
 /** Call when an overlay appears. Returns what to call when it starts to close. */
 export function registerOverlay(node: HTMLElement, panel: HTMLElement, close: () => void) {
   if (!listening) {
@@ -75,11 +87,10 @@ export function registerOverlay(node: HTMLElement, panel: HTMLElement, close: ()
   return () => {
     open.splice(open.indexOf(entry), 1);
     lockPage();
-    const leftOver = idInHistory();
-    if (leftOver !== undefined && !open.some((o) => o.id === leftOver)) {
-      popsToIgnore++;
-      window.history.back();
-    }
+    if (node.isConnected) removeLeftOver();
+    // The page went away with its overlay, for example because the session ended. The router
+    // is about to write the new address, usually over our entry, so let it go first.
+    else setTimeout(removeLeftOver, 100);
     if (focusedBefore instanceof HTMLElement && focusedBefore.isConnected) focusedBefore.focus({ preventScroll: true });
   };
 }

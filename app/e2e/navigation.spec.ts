@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { owner } from './pages';
+
 const roles = {
   customer: [
     ['Home', '/', 'Parking Lagbe'],
@@ -20,7 +22,7 @@ const roles = {
 for (const [role, tabs] of Object.entries(roles)) {
   for (const width of [390, 1366]) {
     test.describe(`${role} tabs at ${width}`, () => {
-      test.use({ viewport: { width, height: 800 } });
+      test.use({ viewport: { width, height: 800 }, storageState: role === 'owner' ? owner : undefined });
 
       test('open their own address and title, survive a reload, and go back', async ({ page }) => {
         const nav = page.getByRole('navigation', { name: 'Main' });

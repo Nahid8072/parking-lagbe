@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,7 +15,7 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: app
@@ -28,6 +30,16 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo lint
       - run: npx expo install --check
+      # The account tests use the real sign-in, its mailbox and the API.
+      - name: Start Supabase and the API
+        working-directory: .
+        run: |
+          npx --yes supabase@3.8.0 start -x studio,postgres-meta,logflare,vector,imgproxy,edge-runtime,supavisor
+          npx --yes supabase@3.8.0 db reset
+          cp .env.example .env
+          docker compose up -d --build gateway redis account
+          key="$(npx --yes supabase@3.8.0 status -o json | jq -er .PUBLISHABLE_KEY)"
+          sed "s#^EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=.*#EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key#" app/.env.example > app/.env.local
       - run: npx expo export -p web
         env:
           EXPO_PUBLIC_SHOW_PARTS: 1
@@ -41,6 +53,9 @@ jobs:
         run: |
           npx expo serve --port 8090 &
           curl -sf --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$WEB_URL"
+          # 401 means that the gateway has found the account service.
+          timeout 60 sh -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/v1/me)" = 401 ]; do sleep 1; done'
+          node e2e/make-accounts.mjs
           npx playwright test
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -78,7 +93,7 @@ jobs:
           go-version-file: services/go.mod
           cache-dependency-path: services/go.sum
       - run: docker compose up -d redis
-      - run: npx --yes supabase@3.8.0 start -x studio,postgres-meta,logflare,vector,imgproxy,edge-runtime,mailpit,supavisor
+      - run: npx --yes supabase@3.8.0 start -x studio,postgres-meta,logflare,vector,imgproxy,edge-runtime,supavisor
       - run: npx --yes supabase@3.8.0 db reset
       - name: Run every test
         working-directory: services

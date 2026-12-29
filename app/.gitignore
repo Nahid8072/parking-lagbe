@@ -7,6 +7,9 @@ node_modules/
 .expo/
 dist/
 web-build/
+
+# Vercel
+.vercel/
 expo-env.d.ts
 
 # Native

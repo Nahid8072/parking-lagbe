@@ -49,16 +49,26 @@ func request(t *testing.T, method, url, key, token, schema string, body any) (in
 	return res.StatusCode, out
 }
 
-// signUp creates a throwaway user and returns its id and access token.
+// signUp creates a throwaway user, confirms the email address, signs in, and returns
+// the id and access token.
 func signUp(t *testing.T, role string) (id, token string) {
 	t.Helper()
 	url, key := supabase(t)
 	n := time.Now().UnixNano()
+	login := map[string]any{"email": fmt.Sprintf("test-%d@example.com", n), "password": fmt.Sprintf("Test-%d", n)}
+	// No session comes back until the address is confirmed.
 	code, out := request(t, "POST", url+"/auth/v1/signup", key, "", "", map[string]any{
-		"email":    fmt.Sprintf("test-%d@example.com", n),
-		"password": fmt.Sprintf("Test-%d", n),
-		"data":     map[string]string{"full_name": "Test user", "role": role},
+		"email": login["email"], "password": login["password"],
+		"data": map[string]string{"full_name": "Test user", "role": role},
 	})
+	if code != 200 || strings.Contains(string(out), "access_token") {
+		t.Fatalf("sign-up as %q: status %d", role, code)
+	}
+	// What the link in the email does.
+	if _, err := open(t, "postgres").Exec(ctx, `update auth.users set email_confirmed_at = now() where email = $1`, login["email"]); err != nil {
+		t.Fatal(err)
+	}
+	code, out = request(t, "POST", url+"/auth/v1/token?grant_type=password", key, "", "", login)
 	var s struct {
 		AccessToken string `json:"access_token"`
 		User        struct {
@@ -66,7 +76,7 @@ func signUp(t *testing.T, role string) (id, token string) {
 		} `json:"user"`
 	}
 	if err := json.Unmarshal(out, &s); err != nil || code != 200 || s.AccessToken == "" {
-		t.Fatalf("sign-up as %q: status %d, error %v", role, code, err)
+		t.Fatalf("sign-in as %q: status %d, error %v", role, code, err)
 	}
 	return s.User.ID, s.AccessToken
 }

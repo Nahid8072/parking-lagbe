@@ -1,6 +1,7 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
+import { takeLinkScript } from '@/components/browser/authLink';
 import { globalCss } from '@/components/browser/globalCss';
 import { colors } from '@/theme';
 
@@ -12,6 +13,7 @@ export default function Root({ children }: PropsWithChildren) {
     <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
+        <script dangerouslySetInnerHTML={{ __html: takeLinkScript }} />
         {/* viewport-fit=cover makes the safe-area values work on phones with a notch.
             interactive-widget keeps the active field above the keyboard on Android.
             Never add maximum-scale or user-scalable=no: people must be able to zoom. */}
