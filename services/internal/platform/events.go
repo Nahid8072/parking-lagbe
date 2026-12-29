@@ -82,8 +82,9 @@ func Consume(ctx context.Context, rdb *redis.Client, group, consumer string, h H
 			continue
 		}
 		if err != nil {
-			time.Sleep(time.Second)
-			continue
+			// Redis is down, or it came back empty and the group is gone. The caller
+			// tries again, which creates the group anew.
+			return err
 		}
 		for _, s := range res {
 			handle(s.Messages)

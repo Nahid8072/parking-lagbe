@@ -34,7 +34,11 @@ go test ./...
 
 The sign-up and access tests are skipped unless `SUPABASE_PUBLISHABLE_KEY` holds the publishable key that `npx supabase status` prints.
 
-The API starts working in Step 3 of the guide.
+API at http://localhost:8000, with two copies of the booking service. It needs `.env`, copied from `.env.example`, and the local database running:
+
+```bash
+docker compose up --build --scale booking=2
+```
 
 Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`. Never commit the copies.
 

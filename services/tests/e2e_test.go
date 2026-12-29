@@ -356,7 +356,7 @@ func TestAuth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := booking.Routes(&booking.Store{}, mw)
+	h := booking.Routes(&booking.Store{}, mw, testRedis())
 	call := func(role, aud string, exp time.Duration, m jwt.SigningMethod, key any) int {
 		tk := jwt.NewWithClaims(m, auth.Claims{UserRole: role, RegisteredClaims: jwt.RegisteredClaims{Subject: "x", Issuer: srv.URL + "/auth/v1", Audience: jwt.ClaimStrings{aud}, ExpiresAt: jwt.NewNumericDate(time.Now().Add(exp))}})
 		tk.Header["kid"] = "1"

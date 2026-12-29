@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"parkinglagbe/internal/platform"
 )
 
 type Store struct {
@@ -39,7 +41,7 @@ type Booking struct {
 const columns = `id::text, garage_id::text, start_time, end_time, billable_hours::text,
 	total_price::text, currency, status, payment_status, payment_deadline`
 
-var ErrNotFound = errors.New("not found")
+var ErrNotFound = platform.ErrNotFound
 
 // Create reserves a space. The database trigger does the locking and the capacity
 // check, so no code path can skip them. The price comes from the database, never
