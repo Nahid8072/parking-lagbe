@@ -10,7 +10,7 @@ States: Not started, In progress, Partial, Done.
 | --- | --- | --- | --- |
 | 1 | Project setup | Done | 2026-12-29 |
 | 2 | Database | Partial | |
-| 3 | Go services, Redis and gateway | Not started | |
+| 3 | Go services, Redis and gateway | Done | 2026-12-29 |
 | 4 | Website foundation and design system | Not started | |
 | 5 | Sign-in, roles and profile | Not started | |
 | 6 | Garage management | Not started | |
@@ -46,13 +46,14 @@ States: Not started, In progress, Partial, Done.
 ## Waiting on the user
 
 - Protect `main` on GitHub, so changes arrive through pull requests.
-- Merge Step 1, then Step 2. Step 2 was built on top of `step-1-project-setup`, which was not on `main` yet. No pull request is open for either.
+- Merge Steps 1, 2 and 3, in that order. Each branch is built on the one before, because none is on `main` yet. No pull request is open.
 - For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
 
 - `npm audit` reports 3 moderate problems in packages that came with the Expo template. Not investigated. `npm audit fix --force` would make breaking changes, so it was not run.
 - On this Windows computer the local `supabase_vector` container (log collection) keeps restarting. Nothing here uses it.
+- The gateway answers in plain text, not JSON, for an address that no service owns, or when no copy is running. The website must show its general error then.
 - `eslint` 9 is marked as no longer supported, but it is the version `expo lint` installs for SDK 58.
 
 ## Log
@@ -86,6 +87,37 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 3: Go services, Redis and gateway (2026-12-29) - Done
+
+Started while Step 2 was Partial, because the user asked for it. Step 3 does not need `parking-dev`.
+
+**Done**
+- 3.1 `docker compose up --build --scale booking=2` runs the gateway, Redis and two booking copies
+- 3.2 `internal/platform/service.go`: settings, logging, database, Redis, background jobs, clean shutdown. `cmd/booking/main.go` is now about 30 lines.
+- 3.3 `internal/platform/http.go`: `Problem`, `Fail` and `WriteJSON`, with PRD 26 wording. Unknown addresses, wrong methods and crashes answer in JSON too.
+- 3.4 `Limit` (30 writes a minute per user, on booking and cancelling) and `LimitReads` (300 a minute per address)
+- 3.5 One log line per request, with the route pattern. Successful health checks are left out.
+- Tests in `services/tests/platform_test.go`
+
+**Checks**
+- Passed: no token 401, owner's token 403, customer's token 201 for a garage inserted by SQL
+- Passed: `OPTIONS` from `WEB_ORIGIN` is allowed. From another origin it gets no allow header, so browsers refuse it.
+- Passed: both copies served requests. After stopping one, 24 requests in a row succeeded.
+- Passed: with Redis stopped, 5 bookings succeeded in under 0.3 s each, and their events reached the stream within 2 s of its return
+- Passed: the write limit counts across both copies, the gateway replaces a forged `X-Real-Ip`, and no token appears in the logs
+- Passed: `go vet`, `go build`, and `go test ./...` with 11 tests, none skipped
+- Not run: `go test -race`, because this computer has no C compiler. CI runs it.
+- Not run: `LimitReads` on a real route. The booking service has no public reads. Its parts are tested.
+- Not run: CI on GitHub, because no pull request is open
+
+**Different from the guide**
+- Fixed in the reference code: the service exited before its open requests finished, the event consumer never recovered after Redis was wiped, and a dead Redis could hold up each request
+- The limits, 30 and 300 a minute, are my choice. Many phones share one address on a mobile network, so the read limit is high.
+
+**For the next step**
+- A new service calls `platform.Run`, builds its routes on `platform.NewRouter`, and adds its block to `compose.yaml`. Use `LimitReads` on garage search in Step 7.
+- If another proxy is put in front of Traefik (Step 14), set its trusted addresses, or every caller looks like one address
 
 ### Step 2: Database (2026-12-29) - Partial
 
