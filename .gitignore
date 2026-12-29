@@ -1,0 +1,15 @@
+# Secrets
+.env
+.env.local
+.env.*.local
+supabase/signing_keys.json
+
+# Installed and built files
+node_modules/
+dist/
+
+# Screen checks
+app/e2e/shots*
+app/e2e/report
+app/e2e/results
+app/e2e/.auth
