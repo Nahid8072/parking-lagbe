@@ -9,7 +9,7 @@ States: Not started, In progress, Partial, Done.
 | Step | Name | State | Finished |
 | --- | --- | --- | --- |
 | 1 | Project setup | Done | 2026-12-29 |
-| 2 | Database | Not started | |
+| 2 | Database | Partial | |
 | 3 | Go services, Redis and gateway | Not started | |
 | 4 | Website foundation and design system | Not started | |
 | 5 | Sign-in, roles and profile | Not started | |
@@ -46,11 +46,13 @@ States: Not started, In progress, Partial, Done.
 ## Waiting on the user
 
 - Protect `main` on GitHub, so changes arrive through pull requests.
-- Start Docker Desktop before Step 2. It is installed, but its engine was not running on 2026-12-29.
+- Merge Step 1, then Step 2. Step 2 was built on top of `step-1-project-setup`, which was not on `main` yet. No pull request is open for either.
+- For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
 
 - `npm audit` reports 3 moderate problems in packages that came with the Expo template. Not investigated. `npm audit fix --force` would make breaking changes, so it was not run.
+- On this Windows computer the local `supabase_vector` container (log collection) keeps restarting. Nothing here uses it.
 - `eslint` 9 is marked as no longer supported, but it is the version `expo lint` installs for SDK 58.
 
 ## Log
@@ -84,6 +86,38 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 2: Database (2026-12-29) - Partial
+
+Everything local is finished and every Verify check passed. Only task 2.5, the online dev project, is left.
+
+**Done**
+- 2.1 Six migrations and `seed.sql` in `supabase/`, copied from reference
+- 2.2 Token hook turned on in `supabase/config.jsonc`
+- 2.3 Local tokens are already signed with ES256, so no `signing_keys.json` was made
+- 2.4 `supabase start` and `db reset` work, and the migrations needed no change for real Supabase
+- 2.6 `database` job in `.github/workflows/ci.yml`: Supabase, Redis, reset, `go test -race ./...`
+- Added `services/tests/supabase_test.go` (sign-up, token, REST access) and `guard_test.go` (`PL002`, `PL008`)
+
+**Checks**
+- Passed: `npx supabase db reset`, no errors
+- Passed: `go test ./tests/` with Redis on 6379, 7 tests, none skipped, and `go vet ./...`
+- Passed: a real sign-up with `role: 'admin'` creates a `user`
+- Passed: the REST API with the publishable key cannot read `profiles`, `garages`, `bookings` or `payments`, signed in or not
+- Passed: a new token contains `user_role`, and the Go middleware accepts it
+- Passed: `anon` and `authenticated` have no access to any service table, and every table has row level security
+- Passed: the CI job's commands, run locally with the same containers, but without `-race`
+- Not run: `go test -race`, because this computer has no C compiler. CI runs it.
+- Not run: the CI job on GitHub, because it is not pushed
+- Not run: 2.5, the `parking-dev` project. It needs its reference and permission.
+
+**Different from the guide**
+- The hook is in `config.jsonc`, because the current CLI no longer writes `config.toml`
+- CI pins the Supabase CLI to 3.8.0 and leaves out containers that the tests do not use
+
+**For the next step**
+- Set `SUPABASE_PUBLISHABLE_KEY` before `go test`, or the sign-up and REST tests are skipped
+- The service hides a closed garage behind `v_garage_terms`, so it answers "not found". `PL002` appears only if a garage closes while a booking is being made.
 
 ### Step 1: Project setup (2026-12-29) - Done
 
