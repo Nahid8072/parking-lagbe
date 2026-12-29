@@ -42,7 +42,7 @@ API at http://localhost:8000, with two copies of the booking service. It needs `
 docker compose up --build --scale booking=2
 ```
 
-Check the website. This builds it, makes a test customer and a test owner in the local database, and opens every page. It needs Supabase and the API running, and the settings below. Restart `expo serve` after each build:
+Check the website. This builds it, makes test accounts and garages in the local database, and opens every page. It needs Supabase and the API running, and the settings below. Restart `expo serve` after each build:
 
 ```bash
 cd app

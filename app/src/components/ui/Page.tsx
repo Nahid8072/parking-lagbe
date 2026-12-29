@@ -19,8 +19,8 @@ type Props = {
   children?: ReactNode;
   /** Shows a back button. The address is for people who came here directly and have nothing to go back to. */
   back?: Href;
-  /** For forms and menus: at most 480 px wide, in the middle. */
-  narrow?: boolean;
+  /** For forms and menus: at most 480 px wide, or this many, in the middle. */
+  narrow?: boolean | number;
   /** An ActionBar. It stays in view under the scrolling content. */
   bar?: ReactNode;
 };
@@ -43,7 +43,7 @@ export function Page({ title, header, children, back, narrow = false, bar }: Pro
       <PageTitle>{title}</PageTitle>
       <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={{ paddingTop: top }}>
         <View role="main" {...data({ page: '', enter: '' })} style={styles.content}>
-          <View style={[styles.column, narrow && styles.narrow]}>
+          <View style={[styles.column, narrow !== false && { maxWidth: narrow === true ? 480 : narrow }]}>
           {back && (
             <View style={styles.back}>
               <IconButton icon="arrow-left" label="Back" onPress={() => goBack(back)} />
@@ -68,7 +68,6 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { alignItems: 'center' },
   column: { width: '100%', gap: space.lg },
-  narrow: { maxWidth: 480 },
   // The arrow lines up with the text below it, not the edge of its touch area.
   back: { marginLeft: -10, marginBottom: -space.sm, alignSelf: 'flex-start' },
 });

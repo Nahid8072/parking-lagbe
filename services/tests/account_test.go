@@ -14,16 +14,9 @@ import (
 	"parkinglagbe/internal/platform"
 )
 
-// Real sign-ups, real tokens and the service's own database login.
-func TestAccountService(t *testing.T) {
-	url, _ := supabase(t)
-	adm := open(t, "postgres")
-	authn, err := auth.Middleware(ctx, url, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := account.Routes(&account.Store{DB: open(t, "svc_account")}, authn, testRedis())
-	call := func(token, method, path, body string) (int, map[string]any, string) {
+// caller sends requests to a service as the person with this token.
+func caller(t *testing.T, h http.Handler) func(token, method, path, body string) (int, map[string]any, string) {
+	return func(token, method, path, body string) (int, map[string]any, string) {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		if token != "" {
@@ -35,12 +28,27 @@ func TestAccountService(t *testing.T) {
 		json.Unmarshal(w.Body.Bytes(), &m)
 		return w.Code, m, w.Body.String()
 	}
-	want := func(got, status int, body string) {
+}
+
+func wants(t *testing.T) func(got, status int, body string) {
+	return func(got, status int, body string) {
 		t.Helper()
 		if got != status {
 			t.Errorf("status %d, want %d: %s", got, status, body)
 		}
 	}
+}
+
+// Real sign-ups, real tokens and the service's own database login.
+func TestAccountService(t *testing.T) {
+	url, _ := supabase(t)
+	adm := open(t, "postgres")
+	authn, err := auth.Middleware(ctx, url, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := account.Routes(&account.Store{DB: open(t, "svc_account")}, authn, testRedis())
+	call, want := caller(t, h), wants(t)
 	anaID, ana := signUp(t, "user")
 	benID, ben := signUp(t, "user")
 	ownerID, owner := signUp(t, "owner")
