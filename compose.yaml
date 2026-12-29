@@ -46,6 +46,20 @@ services:
       - traefik.http.services.account.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.account.loadbalancer.healthcheck.interval=5s
 
+  garage:
+    <<: *service
+    build: { context: ./services, args: { SERVICE: garage } }
+    environment:
+      <<: *env
+      DATABASE_URL: ${GARAGE_DATABASE_URL}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.garage.rule=PathPrefix(`/v1/owner/garages`) || Path(`/v1/amenities`)
+      - traefik.http.routers.garage.middlewares=cors
+      - traefik.http.services.garage.loadbalancer.server.port=8080
+      - traefik.http.services.garage.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.garage.loadbalancer.healthcheck.interval=5s
+
   booking:
     <<: *service
     build: { context: ./services, args: { SERVICE: booking } }
@@ -61,7 +75,7 @@ services:
       - traefik.http.services.booking.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.booking.loadbalancer.healthcheck.interval=5s
 
-  # garage, payment and notification follow the same pattern
+  # payment and notification follow the same pattern
 
 volumes:
   redis:
