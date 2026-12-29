@@ -1,0 +1,52 @@
+x-service: &service
+  restart: unless-stopped
+  depends_on: [redis]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  environment: &env
+    SUPABASE_URL: ${SUPABASE_URL}
+    SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-}
+    REDIS_URL: redis://redis:6379/0
+
+services:
+  gateway:
+    image: traefik:v3.8
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports: ["8000:80"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    labels:
+      # Browsers block calls to another origin unless the server allows them.
+      - traefik.enable=true
+      - traefik.http.middlewares.cors.headers.accesscontrolalloworiginlist=${WEB_ORIGIN}
+      - traefik.http.middlewares.cors.headers.accesscontrolallowmethods=GET,POST,PATCH,DELETE,OPTIONS
+      - traefik.http.middlewares.cors.headers.accesscontrolallowheaders=Authorization,Content-Type,Idempotency-Key
+      - traefik.http.middlewares.cors.headers.accesscontrolmaxage=600
+
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    # noeviction: Redis holds event streams, which must never be dropped silently
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes: ["redis:/data"]
+
+  booking:
+    <<: *service
+    build: { context: ./services, args: { SERVICE: booking } }
+    environment:
+      <<: *env
+      DATABASE_URL: ${BOOKING_DATABASE_URL}
+      PAYMENT_HOLD: 15m
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.booking.rule=PathPrefix(`/v1/bookings`)
+      - traefik.http.routers.booking.middlewares=cors
+      - traefik.http.services.booking.loadbalancer.server.port=8080
+      - traefik.http.services.booking.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.booking.loadbalancer.healthcheck.interval=5s
+
+  # account, garage, payment and notification follow the same pattern
+
+volumes:
+  redis:
