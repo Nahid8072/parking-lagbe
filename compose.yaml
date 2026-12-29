@@ -32,6 +32,20 @@ services:
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     volumes: ["redis:/data"]
 
+  account:
+    <<: *service
+    build: { context: ./services, args: { SERVICE: account } }
+    environment:
+      <<: *env
+      DATABASE_URL: ${ACCOUNT_DATABASE_URL}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.account.rule=Path(`/v1/me`) || PathPrefix(`/v1/vehicles`)
+      - traefik.http.routers.account.middlewares=cors
+      - traefik.http.services.account.loadbalancer.server.port=8080
+      - traefik.http.services.account.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.account.loadbalancer.healthcheck.interval=5s
+
   booking:
     <<: *service
     build: { context: ./services, args: { SERVICE: booking } }
@@ -47,7 +61,7 @@ services:
       - traefik.http.services.booking.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.booking.loadbalancer.healthcheck.interval=5s
 
-  # account, garage, payment and notification follow the same pattern
+  # garage, payment and notification follow the same pattern
 
 volumes:
   redis:
