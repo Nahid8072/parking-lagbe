@@ -1,34 +1,40 @@
-// Android and iOS. Metro picks GarageMap.web.tsx on the web.
-import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { AdvancedMarker, APIProvider, Map } from '@vis.gl/react-google-maps';
 
 import { pinColor, pinLabel, type GarageMapProps } from './types';
 
 export function GarageMap({ center, me, garages, selectedId, onSelect }: GarageMapProps) {
   return (
-    <MapView
-      provider={PROVIDER_GOOGLE}
-      style={StyleSheet.absoluteFill}
-      initialRegion={{ ...center, latitudeDelta: 0.05, longitudeDelta: 0.05 }}
-      showsUserLocation={!!me}
-    >
-      {garages.map((g) => (
-        <Marker
-          key={g.id}
-          coordinate={{ latitude: g.latitude, longitude: g.longitude }}
-          accessibilityLabel={pinLabel(g)}
-          onPress={() => onSelect(g.id)}
-        >
-          <View style={[styles.pin, { backgroundColor: pinColor(g, selectedId) }]}>
-            <Text style={styles.p}>P</Text>
-          </View>
-        </Marker>
-      ))}
-    </MapView>
+    <APIProvider apiKey={process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY!}>
+      <Map
+        mapId={process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_MAP_ID}
+        defaultCenter={{ lat: center.latitude, lng: center.longitude }}
+        defaultZoom={14}
+        gestureHandling="greedy"
+        style={{ width: '100%', height: '100%' }}
+      >
+        {me && (
+          <AdvancedMarker position={{ lat: me.latitude, lng: me.longitude }} title="You are here">
+            <div style={{ width: 16, height: 16, borderRadius: 8, background: '#2563EB', border: '2px solid #FFFFFF' }} />
+          </AdvancedMarker>
+        )}
+        {garages.map((g) => (
+          <AdvancedMarker
+            key={g.id}
+            position={{ lat: g.latitude, lng: g.longitude }}
+            title={pinLabel(g)}
+            onClick={() => onSelect(g.id)}
+          >
+            <div
+              style={{
+                width: 32, height: 32, borderRadius: 16, border: '2px solid #FFFFFF', color: '#FFFFFF', fontWeight: 700,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', background: pinColor(g, selectedId),
+              }}
+            >
+              P
+            </div>
+          </AdvancedMarker>
+        ))}
+      </Map>
+    </APIProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  pin: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  p: { color: '#FFFFFF', fontWeight: '700' },
-});
