@@ -12,6 +12,9 @@ type Look = { label: string; icon: IconName; color: Color; fill: Color };
 const looks = {
   available: { label: 'Available', icon: 'circle-check', color: 'successText', fill: 'successFill' },
   full: { label: 'Full', icon: 'ban', color: 'dangerText', fill: 'dangerFill' },
+  open: { label: 'Open', icon: 'circle-check', color: 'successText', fill: 'successFill' },
+  closed: { label: 'Closed', icon: 'ban', color: 'neutralText', fill: 'neutralFill' },
+  suspended: { label: 'Suspended', icon: 'triangle-alert', color: 'dangerText', fill: 'dangerFill' },
   pending_payment: { label: 'Pending payment', icon: 'clock', color: 'warningText', fill: 'warningFill' },
   confirmed: { label: 'Confirmed', icon: 'circle-check', color: 'successText', fill: 'successFill' },
   in_progress: { label: 'In progress', icon: 'circle-play', color: 'infoText', fill: 'infoFill' },

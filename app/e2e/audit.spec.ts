@@ -73,13 +73,23 @@ function findProblems(touch: boolean): string[] {
     }
   }
 
+  // True if a list inside the page, such as that of a sheet, has scrolled this point out of its view.
+  const scrolledAway = (e: Element, y: number) => {
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      if (!['auto', 'scroll'].includes(getComputedStyle(p).overflowY)) continue;
+      const r = p.getBoundingClientRect();
+      if (y < r.top || y > r.bottom) return true;
+    }
+    return false;
+  };
+
   // Scroll everything to the end. A control that is still covered can never be tapped.
   for (const e of [document.scrollingElement!, ...elements]) e.scrollTop = e.scrollHeight;
   for (const e of controls) {
     const r = e.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
-    if (x < 0 || x > vw || y < 0 || y > vh) continue;
+    if (x < 0 || x > vw || y < 0 || y > vh || scrolledAway(e, y)) continue;
     const top = document.elementFromPoint(x, y);
     if (top && !e.contains(top) && !top.contains(e) && !e.closest('label')?.contains(top)) {
       out.push(`covered by ${label(top)}: ${label(e)}`);
@@ -114,7 +124,13 @@ for (const p of pages) {
         await page.goto(p.path);
         // Screens mark loading areas with aria-busy="true".
         await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
+        if (p.tap) {
+          await page.getByRole('button', { name: p.tap, exact: true }).click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+        }
         await page.waitForTimeout(500); // let entrance animations finish
+        // Without a valid sign-in this would check the sign-in page instead, and pass.
+        if (p.signedInAs) expect(new URL(page.url()).pathname).toBe(new URL(p.path, page.url()).pathname);
 
         await page.screenshot({ path: `e2e/shots/${browserName}/${p.name}-${width}x${height}.png` });
         const shift = await page.evaluate(() => (window as unknown as { __shift: number }).__shift);

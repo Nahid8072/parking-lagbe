@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/browser/Icon';
+import { scrollToMe } from '@/components/browser/scroll';
 import { changeMotion } from '@/lib/web';
 import { colors, radius, space } from '@/theme';
 
@@ -54,6 +55,7 @@ export function Select<T extends string>({ label, options, value, onChange, plac
             return (
               <Pressable
                 key={o.value}
+                ref={on ? scrollToMe : undefined}
                 role="radio"
                 aria-checked={on}
                 disabled={o.disabled}

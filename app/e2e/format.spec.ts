@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { formatBDT, formatDhaka } from '../src/lib/format';
+import { formatBDT, formatClock, formatDhaka, formatHours } from '../src/lib/format';
 
 test('money keeps the exact text of the API', () => {
   const cases = {
@@ -17,6 +17,13 @@ test('money keeps the exact text of the API', () => {
   };
   for (const [text, shown] of Object.entries(cases)) expect(formatBDT(text)).toBe(shown);
   for (const wrong of ['', 'abc', '1e5', '1,250', '1.234']) expect(() => formatBDT(wrong)).toThrow();
+});
+
+test('opening hours', () => {
+  const cases = { '00:00': '12:00 AM', '06:00': '6:00 AM', '12:30': '12:30 PM', '23:30': '11:30 PM', '24:00': '12:00 AM' };
+  for (const [time, shown] of Object.entries(cases)) expect(formatClock(time)).toBe(shown);
+  expect(formatHours('06:00', '23:30')).toBe('6:00 AM – 11:30 PM');
+  expect(formatHours('00:00', '24:00')).toBe('Open 24 hours');
 });
 
 test('times are in Bangladesh', () => {

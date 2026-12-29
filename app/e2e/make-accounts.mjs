@@ -1,4 +1,4 @@
-// Makes one customer and one owner in the local Supabase, signs them in, and saves the
+// Makes a customer and three owners in the local Supabase, signs them in, and saves the
 // sign-ins in e2e/.auth/ for the screen checks. Safe to run again.
 //
 //   node e2e/make-accounts.mjs
@@ -6,7 +6,8 @@
 // It needs `npx supabase start` and the API at EXPO_PUBLIC_API_URL. A saved sign-in lasts an
 // hour, so run it before each audit. WEB_URL must be the address that the audit opens.
 import { execSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { createClient } from '@supabase/supabase-js';
@@ -16,6 +17,8 @@ const password = 'local-test-only';
 const accounts = {
   customer: { email: 'customer@example.com', full_name: 'Mohammad Abdullah Al Mamun Chowdhury Rahman', phone: '+8801712345678', role: 'user' },
   owner: { email: 'owner@example.com', full_name: 'Test Owner', phone: '', role: 'owner' },
+  newOwner: { email: 'new-owner@example.com', full_name: 'Owner Without Garages', phone: '', role: 'owner' },
+  testOwner: { email: 'test-owner@example.com', full_name: 'Owner For Tests', phone: '', role: 'owner' },
 };
 
 const api = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -55,15 +58,18 @@ async function signIn(name, { email, ...profile }) {
   const { session } = must(await client.auth.signInWithPassword({ email, password }));
   const localStorage = [...saved].map(([key, value]) => ({ name: key, value }));
   writeFileSync(new URL(`${name}.json`, dir), JSON.stringify({ cookies: [], origins: [{ origin: new URL(web).origin, localStorage }] }));
-  return async (path, init) => {
+  const call = async (path, init) => {
     const res = await fetch(api + path, { ...init, headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' } });
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
     return res.json();
   };
+  return { call, client, id: session.user.id };
 }
 
-const customer = await signIn('customer', accounts.customer);
-await signIn('owner', accounts.owner);
+const { call: customer } = await signIn('customer', accounts.customer);
+const owner = await signIn('owner', accounts.owner);
+await signIn('newOwner', accounts.newOwner);
+await signIn('testOwner', accounts.testOwner);
 
 // One vehicle with long texts, so the audit sees how they wrap.
 let [vehicle] = await customer('/v1/vehicles');
@@ -71,5 +77,28 @@ vehicle ??= await customer('/v1/vehicles', {
   method: 'POST',
   body: JSON.stringify({ vehicle_type: 'car', registration_number: 'CHATTOGRAM METRO-GHA 12-3456', brand: 'Mercedes-Benz', model: 'E 350 e Exclusive Estate', color: 'Selenite grey metallic' }),
 });
-writeFileSync(new URL('data.json', dir), JSON.stringify({ vehicle: vehicle.id }));
-console.log('Saved the sign-ins of customer@example.com and owner@example.com in e2e/.auth/');
+
+// Two garages: one with a photo and long texts, and one that is closed and has only what it needs.
+async function addGarage(garage) {
+  const path = `${owner.id}/${randomBytes(16).toString('hex')}`;
+  for (const ending of ['', '-small']) {
+    must(await owner.client.storage.from('garage-images').upload(`${path}${ending}.jpg`, readFileSync(new URL('garage.jpg', import.meta.url)), { contentType: 'image/jpeg' }));
+  }
+  return owner.call('/v1/owner/garages', { method: 'POST', body: JSON.stringify({ ...garage, image_path: `${path}.jpg` }) });
+}
+let garage = (await owner.call('/v1/owner/garages')).find((g) => g.landmark);
+if (!garage) {
+  await addGarage({
+    name: 'Abir Home', address: '445', district: 'Dhaka', area: 'Matikata', latitude: 23.8203, longitude: 90.3925,
+    price_per_hour: '45.50', total_spaces: 1, vehicle_type: 'motorcycle', open_time: '00:00', close_time: '24:00', is_active: false,
+  });
+  const amenities = await owner.call('/v1/amenities');
+  garage = await addGarage({
+    name: 'Bashundhara Residential Area Block D Underground Parking', address: 'Plot 1234, Road 15 (East), Block D, Bashundhara Residential Area, beside the central mosque',
+    division: 'Dhaka', district: 'Dhaka', area: 'Bashundhara Residential Area', landmark: 'Opposite the Evercare Hospital emergency gate', postal_code: '1229',
+    latitude: 23.8151, longitude: 90.4312, price_per_hour: '12500.00', total_spaces: 120, vehicle_type: 'suv', open_time: '06:00', close_time: '23:30',
+    description: 'The entrance is narrow. Drive slowly.\nThe guard shows you your space.', amenity_ids: amenities.slice(0, 5).map((a) => a.id),
+  });
+}
+writeFileSync(new URL('data.json', dir), JSON.stringify({ vehicle: vehicle.id, garage: garage.id }));
+console.log(`Saved the sign-ins of ${Object.values(accounts).map((a) => a.email).join(', ')} in e2e/.auth/`);

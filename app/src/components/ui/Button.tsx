@@ -26,6 +26,8 @@ type Props = {
   onPress?: () => unknown;
   /** Makes it a link to another page. */
   href?: Href;
+  /** Read aloud instead of the label, when several buttons on a page say the same. It must contain the label. */
+  aria?: string;
   variant?: Variant;
   icon?: IconName;
   loading?: boolean;
@@ -34,7 +36,7 @@ type Props = {
   full?: boolean;
 };
 
-export function Button({ label, onPress, href, variant = 'primary', icon, loading = false, disabled = false, full = false }: Props) {
+export function Button({ label, onPress, href, aria, variant = 'primary', icon, loading = false, disabled = false, full = false }: Props) {
   const reduced = useReducedMotion();
   const [working, setWorking] = useState(false);
   const running = useRef(false);
@@ -60,7 +62,7 @@ export function Button({ label, onPress, href, variant = 'primary', icon, loadin
   return (
     <Tap
       href={disabled ? undefined : href}
-      aria-label={busy ? `${label}, please wait` : undefined}
+      aria-label={busy ? `${aria ?? label}, please wait` : aria}
       aria-disabled={busy || disabled}
       disabled={disabled}
       onPress={href ? undefined : press}

@@ -12,6 +12,16 @@ export function formatBDT(amount: string): string {
   return `${minus}৳${grouped}${paisa === '00' ? '' : `.${paisa}`}`;
 }
 
+/** An hour of the day from the API, such as 23:30. A garage may close at 24:00. */
+export function formatClock(time: string): string {
+  const [hour, minute] = time.split(':');
+  const h = Number(hour) % 24;
+  return `${h % 12 || 12}:${minute} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export const formatHours = (open: string, close: string) =>
+  open === '00:00' && close === '24:00' ? 'Open 24 hours' : `${formatClock(open)} – ${formatClock(close)}`;
+
 const timeZone = 'Asia/Dhaka';
 const formats = {
   date: new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
