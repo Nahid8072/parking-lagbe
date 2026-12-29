@@ -8,7 +8,7 @@ States: Not started, In progress, Partial, Done.
 
 | Step | Name | State | Finished |
 | --- | --- | --- | --- |
-| 1 | Project setup | Not started | |
+| 1 | Project setup | Done | 2026-12-29 |
 | 2 | Database | Not started | |
 | 3 | Go services, Redis and gateway | Not started | |
 | 4 | Website foundation and design system | Not started | |
@@ -45,11 +45,13 @@ States: Not started, In progress, Partial, Done.
 
 ## Waiting on the user
 
-Nothing recorded yet.
+- Protect `main` on GitHub, so changes arrive through pull requests.
+- Start Docker Desktop before Step 2. It is installed, but its engine was not running on 2026-12-29.
 
 ## Known problems
 
-Nothing recorded yet.
+- `npm audit` reports 3 moderate problems in packages that came with the Expo template. Not investigated. `npm audit fix --force` would make breaking changes, so it was not run.
+- `eslint` 9 is marked as no longer supported, but it is the version `expo lint` installs for SDK 58.
 
 ## Log
 
@@ -83,4 +85,28 @@ Entry format
 - Anything the next session must know, or "Nothing"
 -->
 
-No steps completed yet.
+### Step 1: Project setup (2026-12-29) - Done
+
+**Done**
+- 1.1 Tools: Node 26.15.1, Go 1.27.5, Git 2.55.0, Docker 29.9.3 (client only, engine not running)
+- 1.2 Expo SDK 58 website in `app/`, demo screens removed, one start screen in `app/src/app/index.tsx`
+- 1.3 `services/` copied from reference, unchanged
+- 1.4 `supabase/` created, with project ID `parking-lagbe`
+- 1.5 `.env.example`, `app/.env.example`, `compose.yaml` and the ignore rules
+- 1.6 `.github/workflows/ci.yml`, on Node 26 and the Go version in `go.mod`
+- 1.7 `README.md`
+
+**Checks**
+- Passed, in the project and again in a clean clone: `npx tsc --noEmit`, `npx expo lint`, `npx expo install --check`, `npx expo export -p web`, `go vet ./...`, `go build ./...`. `npm ci` passed in the clone.
+- Passed: `git status` shows no secret or generated file, and every ignore rule in 1.5 matches
+- Passed: the production build shows the start screen in a browser at 320 px wide
+- Not run: the workflow on GitHub, because nothing is pushed yet
+- Not run: `go test` and the Compose file. They need a database and Docker, and belong to Steps 2 and 3.
+
+**Different from the guide**
+- Also removed the template's `AGENTS.md`, `.claude/settings.json`, README and licence. `AGENTS.md` gave install rules that conflict with `CLAUDE.md`, and the settings file turned on a Claude plugin nobody asked for.
+- Added a two-colour `app/src/theme.ts`, so the start screen follows the colour rule. Step 4 fills it in.
+
+**For the next step**
+- The Supabase CLI (3.8.0) now writes `supabase/config.jsonc`, not `config.toml`. Use that file wherever the docs say `config.toml`.
+- Folders still empty hold a `.gitkeep`. Delete it when the first real file arrives.
