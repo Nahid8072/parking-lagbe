@@ -42,6 +42,7 @@ export default function ProfileScreen() {
         <Rows>
           <ListRow icon="pencil" label="Edit profile" href="/account/edit" />
           {session.status === 'user' && session.role === 'user' && <ListRow icon="car" label="My vehicles" href="/vehicles" />}
+          {session.status === 'user' && session.role === 'owner' && <ListRow icon="search" label="See garages as drivers do" href="/garages" />}
           <ListRow icon="settings-2" label="Settings" href="/account/settings" />
         </Rows>
       </View>

@@ -1,14 +1,19 @@
-import { useState } from 'react';
-import { Linking } from 'react-native';
+import { lazy, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
+import { MapSlot, mapsAreSetUp } from '@/components/browser/MapSlot';
 import { whereAmI, type Position } from '@/components/browser/position';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { Txt } from '@/components/ui/Txt';
+import { data } from '@/lib/web';
+import { space } from '@/theme';
 
 import { dhaka, googleMapsLink, inBangladesh, readPosition, showPosition } from './position';
+
+const PickerMap = lazy(async () => ({ default: (await import('@/components/browser/maps')).PickerMap }));
 
 type Props = { open: boolean; onClose: () => void; value: Position | null; onPick: (position: Position) => void };
 type Found = Position & { accuracy: number };
@@ -24,8 +29,8 @@ type State = {
 };
 
 /**
- * Sets the exact place of a garage. Until the map arrives in Step 7 the owner uses the phone's
- * location or types it. The map will read and write the same `text`, `placed` and `found`.
+ * Sets the exact place of a garage: with a tap on the map, by dragging the marker, with the phone's
+ * location or by typing. All of them read and write the same `text`, `placed` and `found`.
  * Give it a new `key` each time it opens, so that it starts from `value`.
  */
 export function LocationPicker({ open, onClose, value, onPick }: Props) {
@@ -55,8 +60,18 @@ export function LocationPicker({ open, onClose, value, onPick }: Props) {
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Garage location" full footer={<Button label="Use this location" full onPress={confirm} />}>
-      <Txt>Stand at the entrance of the garage and use your location, or enter the position yourself.</Txt>
+    <Sheet open={open} onClose={onClose} title="Garage location" full footer={<Button label="Use this location" full onPress={confirm} />}
+      top={
+        mapsAreSetUp && (
+          <View {...data({ pickerMap: '' })}>
+            <MapSlot fallback={<NoMap />}>
+              <PickerMap position={typeof position === 'string' ? null : position} start={dhaka} onMove={(p) => change({ text: showPosition(p), placed: true })} fallback={<NoMap />} />
+            </MapSlot>
+          </View>
+        )
+      }
+    >
+      <Txt>{mapsAreSetUp ? 'Tap the entrance of the garage on the map, or stand at the entrance and use your location.' : 'Stand at the entrance of the garage and use your location, or enter the position yourself.'}</Txt>
       <Button label="Use my location" variant="secondary" icon="locate" full onPress={locate} />
       {state.problem && <Notice>{state.problem}</Notice>}
       {state.found && (
@@ -82,3 +97,15 @@ export function LocationPicker({ open, onClose, value, onPick }: Props) {
     </Sheet>
   );
 }
+
+function NoMap() {
+  return (
+    <View style={styles.noMap}>
+      <Txt align="center" color="neutralText">
+        The map is not available now. Use your location, or enter the position below.
+      </Txt>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ noMap: { flex: 1, justifyContent: 'center', padding: space.lg } });

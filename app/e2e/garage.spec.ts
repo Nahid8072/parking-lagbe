@@ -1,7 +1,8 @@
 // An owner's garages from start to end, against the local Supabase, its storage and the API.
-import { expect, test, type BrowserType, type FileChooser, type Locator, type Page } from '@playwright/test';
+import type { BrowserType, FileChooser, Locator, Page } from '@playwright/test';
 
 import { customer, testOwner } from './pages';
+import { expect, test } from './test';
 
 // Not imports, because this project has no types for Node.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -345,6 +346,41 @@ test.describe('location', () => {
     const box = (await page.getByRole('dialog').boundingBox())!;
     expect([box.width, box.height].map(Math.round)).toEqual([390, 844]);
   });
+});
+
+test('the owner puts the marker on the map, and the phone does not move it', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 23.75, longitude: 90.39, accuracy: 12 });
+  await page.goto('/owner/garages/new?step=3');
+  await button(page, 'Choose the location').click();
+  const position = field(page, 'Latitude and longitude');
+  const marker = page.locator('gmp-advanced-marker[title="The entrance of the garage"]');
+  const map = page.locator('.gm-style');
+  await expect(map).toBeVisible();
+  await expect(marker).toHaveCount(0);
+  await map.click({ position: { x: 100, y: 60 } });
+  await expect(marker).toBeVisible();
+  const tapped = await position.inputValue();
+  expect(tapped).toMatch(/^23\.\d{6}, 90\.\d{6}$/);
+
+  const box = (await marker.boundingBox())!;
+  await page.mouse.move(box.x + 22, box.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 82, box.y + 42, { steps: 3 });
+  await page.mouse.up();
+  await expect(position).not.toHaveValue(tapped);
+  const dragged = await position.inputValue();
+  expect(Number(dragged.split(', ')[1])).toBeGreaterThan(Number(tapped.split(', ')[1]));
+
+  await button(page, 'Use my location').click();
+  await expect(page.getByText('The position you chose has not changed.')).toBeVisible();
+  await expect(position).toHaveValue(dragged);
+
+  // A typed position brings the map there.
+  await position.fill('24.8949, 91.8687');
+  await expect(marker).toBeInViewport();
+  await button(page, 'Use this location').click();
+  await expect(text(page, 'Latitude 24.894900')).toBeVisible();
 });
 
 test.describe('location refused', () => {

@@ -7,7 +7,7 @@
 // An element with data-testid="audit-ignore", and everything in it, is skipped.
 // Use that only with a reason written next to it.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 import { pages } from './pages';
 
@@ -127,6 +127,12 @@ for (const p of pages) {
         if (p.tap) {
           await page.getByRole('button', { name: p.tap, exact: true }).click();
           await expect(page.getByRole('dialog')).toBeVisible();
+          if (p.then) {
+            const title = await page.getByRole('dialog').getAttribute('aria-labelledby');
+            await page.getByRole('button', { name: p.then, exact: true }).click();
+            await expect.poll(() => page.getByRole('dialog').getAttribute('aria-labelledby')).not.toBe(title);
+          }
+          await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
         }
         await page.waitForTimeout(500); // let entrance animations finish
         // Without a valid sign-in this would check the sign-in page instead, and pass.

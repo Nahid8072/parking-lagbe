@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { space } from '@/theme';
@@ -6,12 +7,22 @@ import { BottomBar } from './BottomBar';
 import { Button } from './Button';
 import { Txt } from './Txt';
 
-type Props = { total: string; note?: string; label: string; onPress: () => unknown; disabled?: boolean };
+type Props = { total: string; note?: string; label: string; href?: Href; onPress?: () => unknown; disabled?: boolean };
 
 /** The booking bar: the total on the left, one button on the right. */
-export function ActionBar({ total, note, label, onPress, disabled }: Props) {
+export function ActionBar(props: Props) {
   return (
     <BottomBar>
+      <View style={styles.padding}>
+        <ActionRow {...props} />
+      </View>
+    </BottomBar>
+  );
+}
+
+/** The same without the bar, for the footer of a sheet. */
+export function ActionRow({ total, note, label, href, onPress, disabled }: Props) {
+  return (
       <View style={styles.row}>
         <View style={styles.price}>
           <Txt variant="heading">{total}</Txt>
@@ -21,13 +32,13 @@ export function ActionBar({ total, note, label, onPress, disabled }: Props) {
             </Txt>
           )}
         </View>
-        <Button label={label} onPress={onPress} disabled={disabled} />
+        <Button label={label} href={href} onPress={onPress} disabled={disabled} />
       </View>
-    </BottomBar>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  padding: { paddingVertical: space.sm, paddingHorizontal: space.lg },
   price: { flex: 1, minWidth: 0 },
 });
