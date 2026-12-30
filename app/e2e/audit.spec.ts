@@ -4,6 +4,9 @@
 //   npx playwright test audit                      all sizes
 //   AUDIT=quick npx playwright test audit          three sizes, for daily work
 //
+// The website must be built and served with EXPO_PUBLIC_SHOW_PARTS=1 and, unless there is a real
+// key, EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY=e2e-test-key. No test reaches Google (see test.ts).
+//
 // An element with data-testid="audit-ignore", and everything in it, is skipped.
 // Use that only with a reason written next to it.
 import AxeBuilder from '@axe-core/playwright';

@@ -124,6 +124,7 @@ test('the map: one load, pins, sheet, and a new search after it moved', async ({
   await expect(sheet.getByText('No reviews yet')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Book now' })).toBeVisible();
   await expect(pin(page, ambarkhana).locator('[data-pin] > div')).toHaveCSS('background-color', 'rgb(91, 33, 182)');
+  await expect(sheet).toBeFocused(); // it is open now, and Back belongs to it
   await page.goBack(); // closes the sheet, not the page
   await closed(page);
   expect(pathname(page)).toBe('/map');

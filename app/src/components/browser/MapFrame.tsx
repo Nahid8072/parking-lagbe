@@ -1,5 +1,5 @@
 import { APIProvider, Map, type MapProps } from '@vis.gl/react-google-maps';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { MapLoading } from './MapSlot';
 import type { Position } from './position';
@@ -24,8 +24,15 @@ function watch(changed: () => void) {
 
 type Props = MapProps & { fallback: ReactNode; children?: ReactNode };
 
+/** Exists as soon as the map does. An event of the map would be missed when a map is used again. */
+function Ready({ onReady }: { onReady: () => void }) {
+  const ready = useEffectEvent(onReady);
+  useEffect(() => ready(), []);
+  return null;
+}
+
 /** A Google map that shows `fallback` when Google refuses the key, the quota is used up, or nothing arrives. */
-export function MapFrame({ fallback, children, onTilesLoaded, ...map }: Props) {
+export function MapFrame({ fallback, children, ...map }: Props) {
   const broken = useSyncExternalStore(watch, () => failed);
   const [state, setState] = useState<'loading' | 'slow' | 'ready'>('loading');
   const box = useRef<HTMLDivElement>(null);
@@ -59,11 +66,8 @@ export function MapFrame({ fallback, children, onTilesLoaded, ...map }: Props) {
           clickableIcons={false}
           isFractionalZoomEnabled={false}
           {...map}
-          onTilesLoaded={(e) => {
-            setState('ready');
-            onTilesLoaded?.(e);
-          }}
         >
+          <Ready onReady={() => setState('ready')} />
           {children}
         </Map>
       </APIProvider>

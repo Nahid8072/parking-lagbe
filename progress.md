@@ -14,7 +14,7 @@ States: Not started, In progress, Partial, Done.
 | 4 | Website foundation and design system | Done | 2026-12-29 |
 | 5 | Sign-in, roles and profile | Done | 2026-12-29 |
 | 6 | Garage management | Done | 2026-12-29 |
-| 7 | Map, location and discovery | In progress | |
+| 7 | Map, location and discovery | Partial | |
 | 8 | Booking | Not started | |
 | 9 | Payment | Not started | |
 | 10 | Reviews | Not started | |
@@ -55,6 +55,8 @@ States: Not started, In progress, Partial, Done.
 - A logo, if there is one. Until then the simple "P" mark is used.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
+- For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
+- For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
 
 ## Known problems
@@ -66,6 +68,7 @@ States: Not started, In progress, Partial, Done.
 - The browser's code gets `EXPO_PUBLIC_` settings when it is built, but the web server reads them when it runs. Set the same values for both, also in Step 14, or the two show different pages.
 - React's `useId` gives other values on the server than in the browser, because Expo starts the page inside `#root`. The development server warns about it. Production shows no error.
 
+- The map has never run with the real Google. Whether the website notices a used up quota is built from Google's documented behaviour and tested only with a stand-in.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
 - The Bookings button on an owner's garage opens the bookings page, which is empty until Step 8. The card has no button for reviews until Step 10.
 - Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
@@ -101,6 +104,41 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 7: Map, location and discovery (2026-12-30) - Partial
+
+Everything is built. Left: the checks that need Google keys and a real phone. The user chose to go on while Step 2 is Partial, and to build without keys.
+
+**Done**
+- 7.1, 7.2, 7.8 `services/internal/garage`: `/v1/garages/search` (cached 20 s), `/v1/garages/{id}`, `/v1/places`. Open to guests. Places is asked only when no own name matches.
+- 7.3, 7.4, 7.9 `app/src/features/search`: list, filters, period, place search, garage card, recommendations with reasons
+- 7.5 `components/browser/GarageMap.tsx`, with own grouping of pins. All Google code is one file, `maps.ts`, loaded when a map is first opened.
+- 7.6 `lib/useMyLocation.ts`, with an explanation before the browser asks
+- 7.7 Garage sheet, and `/garages/<id>` for everyone. Owners search at `/garages`.
+- 7.10 `LocationPicker.tsx`: tap the map or drag the marker
+
+**Checks** (Chromium and WebKit, production build, a stand-in for Google in `app/e2e/test.ts`)
+- Passed: 17 Go tests, none skipped, with full, closed, suspended, equal prices and unrated garages
+- Passed: 5,000 garages: the plan uses `garages_geog_idx`, 10 ms in the database, 40 ms for a whole search
+- Passed: list, map, pins, sheet, filters, Back, and refused location. A full garage was imitated in the browser test, because bookings come in Step 8.
+- Passed: no request to Google before the map is opened, and one load and one map per visit
+- Passed: the list goes on when the script fails, the key is refused, or Google draws its error. Without a key nothing is loaded.
+- Passed: quick audit of every page and all behaviour tests, but not in one run. One WebKit test process ran out of memory and passed when repeated.
+- Passed: `tsc`, `expo lint`, `expo install --check`, `go vet`
+- First page JavaScript: **481 KB** gzip, limit 550. It was 457 KB.
+- Looked at by eye: search, map, sheet, garage page and picker, on phone and desktop
+- **Not run: anything with the real Google** (map, map ID, Places, quota), **and a real Android phone**
+- Not run: `go test -race` (no C compiler here) and CI on GitHub
+
+**Different from the guide**
+- The browser's own location is used, not `expo-location`, which hides errors while following. The package is unused now.
+- Near a person, the moved map stays out of the address, because it would give away where they are
+- `/garages/<id>/book` is a placeholder for Step 8
+
+**For the next step**
+- Step 8: build `app/src/app/garages/[id]/book.tsx`. It gets `day`, `from` and `to`; read them with `readPeriod()` from `features/search/period.ts`. Guests already sign in first and return.
+- Build and serve for tests with `EXPO_PUBLIC_SHOW_PARTS=1` and `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY=e2e-test-key`. Import `test` from `e2e/test.ts`, or a page with a map would reach Google.
+- Step 11: `GarageCard` is ready for the home page
 
 ### Step 6: Garage management (2026-12-29) - Done
 

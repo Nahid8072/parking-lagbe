@@ -381,6 +381,12 @@ test('the owner puts the marker on the map, and the phone does not move it', asy
   await expect(marker).toBeInViewport();
   await button(page, 'Use this location').click();
   await expect(text(page, 'Latitude 24.894900')).toBeVisible();
+
+  // The second time shows the same map again, because every new one costs money.
+  await button(page, 'Change the location').click();
+  await expect(marker).toBeInViewport();
+  await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __maps: unknown[] }).__maps.length)).toBe(1);
 });
 
 test.describe('location refused', () => {

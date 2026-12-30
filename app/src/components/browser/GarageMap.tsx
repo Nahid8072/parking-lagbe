@@ -45,6 +45,8 @@ function Inside({ pins, view, visible, me, selected, best, maxRadius, onSelect, 
   const shown = useRef<string>(undefined);
   // Our own moves must not start a search.
   const ours = useRef(true);
+  // They may drag before the map has come to rest for the first time.
+  const dragged = useRef(false);
   const camera = useRef('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -55,12 +57,14 @@ function Inside({ pins, view, visible, me, selected, best, maxRadius, onSelect, 
     if (hidden()) return;
     shown.current = view.key;
     clearTimeout(timer.current);
+    dragged.current = false;
     const before = read();
     const { offsetWidth: w, offsetHeight: h } = map.getDiv();
     const pixels = view.whole ? Math.min(w, h) / 2 : Math.hypot(w, h) / 2;
     // Half a level of tolerance, because the radius of a seen area was rounded.
     map.moveCamera({ center: toGoogle(view.area), zoom: zoomFor(view.area.latitude, view.area.radius * (view.whole ? 1 : 0.9), pixels) });
-    ours.current = read() !== before;
+    camera.current = read();
+    ours.current = camera.current !== before;
     setZoom(map.getZoom() ?? 13);
   });
   useEffect(() => {
@@ -78,9 +82,10 @@ function Inside({ pins, view, visible, me, selected, best, maxRadius, onSelect, 
     if (hidden()) return;
     setZoom(map.getZoom() ?? 13);
     const now = read();
-    const moved = camera.current !== '' && now !== camera.current && !ours.current;
+    const moved = dragged.current || (camera.current !== '' && now !== camera.current && !ours.current);
     camera.current = now;
     ours.current = false;
+    dragged.current = false;
     if (moved) {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => report(), rest);
@@ -90,7 +95,7 @@ function Inside({ pins, view, visible, me, selected, best, maxRadius, onSelect, 
     const listeners = [
       map.addListener('idle', () => settled()),
       map.addListener('dragstart', () => {
-        ours.current = false;
+        dragged.current = true;
         clearTimeout(timer.current);
       }),
     ];

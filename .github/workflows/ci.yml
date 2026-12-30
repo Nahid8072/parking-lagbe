@@ -43,11 +43,14 @@ jobs:
       - run: npx expo export -p web
         env:
           EXPO_PUBLIC_SHOW_PARTS: 1
+          # Not a real key: the tests answer for Google themselves (app/e2e/test.ts).
+          EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY: e2e-test-key
       - run: npx playwright install --with-deps chromium webkit
       - name: Check every screen
         env:
           # The server reads this when it runs, the browser's code when it is built.
           EXPO_PUBLIC_SHOW_PARTS: 1
+          EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY: e2e-test-key
           WEB_URL: http://localhost:8090
           AUDIT: quick
         run: |
