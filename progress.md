@@ -14,7 +14,7 @@ States: Not started, In progress, Partial, Done.
 | 4 | Website foundation and design system | Done | 2026-12-29 |
 | 5 | Sign-in, roles and profile | Done | 2026-12-29 |
 | 6 | Garage management | Done | 2026-12-29 |
-| 7 | Map, location and discovery | Not started | |
+| 7 | Map, location and discovery | In progress | |
 | 8 | Booking | Not started | |
 | 9 | Payment | Not started | |
 | 10 | Reviews | Not started | |

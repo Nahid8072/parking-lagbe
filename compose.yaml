@@ -52,9 +52,10 @@ services:
     environment:
       <<: *env
       DATABASE_URL: ${GARAGE_DATABASE_URL}
+      GOOGLE_MAPS_SERVER_KEY: ${GOOGLE_MAPS_SERVER_KEY:-}
     labels:
       - traefik.enable=true
-      - traefik.http.routers.garage.rule=PathPrefix(`/v1/owner/garages`) || Path(`/v1/amenities`)
+      - traefik.http.routers.garage.rule=PathPrefix(`/v1/owner/garages`) || PathPrefix(`/v1/garages`) || PathPrefix(`/v1/places`) || Path(`/v1/amenities`)
       - traefik.http.routers.garage.middlewares=cors
       - traefik.http.services.garage.loadbalancer.server.port=8080
       - traefik.http.services.garage.loadbalancer.healthcheck.path=/healthz
