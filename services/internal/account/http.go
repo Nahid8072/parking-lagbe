@@ -1,7 +1,6 @@
 package account
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -15,17 +14,6 @@ import (
 var problems = map[string]platform.Problem{
 	"23505": {Status: 409, Code: "vehicle_exists", Message: "This vehicle is already on your account"},
 	"22P02": platform.NotFound, // the ID in the address is not an ID
-}
-
-// read refuses unknown fields, so a request that tries to set role fails openly.
-func read(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		invalid("Check the details and try again").Write(w)
-		return false
-	}
-	return true
 }
 
 func answer(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
@@ -48,7 +36,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 		})
 		r.With(limit).Patch("/", func(w http.ResponseWriter, r *http.Request) {
 			var c ProfileChange
-			if !read(w, r, &c) {
+			if !platform.ReadJSON(w, r, &c) {
 				return
 			}
 			if p := c.check(); p != nil {
@@ -73,7 +61,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 		write := r.With(limit)
 		write.Post("/", func(w http.ResponseWriter, r *http.Request) {
 			var c VehicleChange
-			if !read(w, r, &c) {
+			if !platform.ReadJSON(w, r, &c) {
 				return
 			}
 			if p := c.check(true); p != nil {
@@ -85,7 +73,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 		})
 		write.Patch("/{id}", func(w http.ResponseWriter, r *http.Request) {
 			var c VehicleChange
-			if !read(w, r, &c) {
+			if !platform.ReadJSON(w, r, &c) {
 				return
 			}
 			if p := c.check(false); p != nil {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/browser/Icon';
+import { data } from '@/lib/web';
 import { colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
@@ -10,7 +11,7 @@ import { Txt } from './Txt';
 export function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
   if (!error && !hint) return null;
   return (
-    <View id={id} role={error ? 'alert' : undefined} style={styles.note}>
+    <View id={id} {...(error && data({ error: '' }))} role={error ? 'alert' : undefined} style={styles.note}>
       {error && <Icon name="triangle-alert" size={16} color="dangerText" />}
       <Txt variant="small" color={error ? 'dangerText' : 'secondaryText'} style={styles.noteText}>
         {error ?? hint}

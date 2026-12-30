@@ -9,8 +9,8 @@ import { useReducedMotion } from './useReducedMotion';
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** A sheet is a sheet on phones and a dialog from 768 px. A dialog is always in the centre. */
-  kind: 'sheet' | 'dialog';
+  /** A sheet is a sheet on phones and a dialog from 768 px. `full` fills a phone's screen. A dialog is always in the centre. */
+  kind: 'sheet' | 'full' | 'dialog';
   role?: 'dialog' | 'alertdialog';
   labelledBy: string;
   describedBy?: string;
