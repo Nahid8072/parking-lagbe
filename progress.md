@@ -57,7 +57,8 @@ States: Not started, In progress, Partial, Done.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
-- For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
+- For task 2.5, in the dashboard of `parking-dev` (`hxyzekmftvcxcuaxrmwb`): turn on the token hook `account.access_token_hook` under Authentication → Hooks, and set a long random password for each of the five `svc_` logins in the SQL editor.
+- `parking-dev` is in Ireland (`eu-west-1`), far from Dhaka. The guide asks for the region with the lowest delay. Keep it, or make a new project in Asia while this one is empty.
 
 ## Known problems
 
@@ -104,6 +105,24 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 2: Database, task 2.5 (2026-12-31) - Partial
+
+**Done**
+- 2.5 Linked the repository to `parking-dev` and pushed the six migrations, with the user's yes. The project was empty before. `seed.sql` was not pushed.
+
+**Checks** (online, read-only)
+- Passed: 6 migrations recorded, and 15 tables in 5 schemas, all with row level security and no access for `anon` or `authenticated`
+- Passed: the REST API with the publishable key cannot read `profiles`, `garages`, `bookings` or `payments`. Their schemas are not exposed.
+- Passed: the `booking.guard_booking` trigger is on, the `garage-images` bucket and the five `svc_` logins exist, the signing key is ES256, and email confirmation is on
+- Not run: a sign-up and a token with `user_role` online. The hook has to be turned on first.
+- Not run: the Go services and the website against `parking-dev`
+
+**Different from the guide**
+- Supabase CLI 3.8.0 uses the local database unless told otherwise. Online commands need `--remote=hxyzekmftvcxcuaxrmwb`, also `db push`.
+
+**For the next step**
+- The CLI labels `parking-dev` "production". That is its name for any hosted main project.
 
 ### Step 7: Map, location and discovery (2026-12-30) - Partial
 
