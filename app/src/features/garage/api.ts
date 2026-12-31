@@ -31,11 +31,15 @@ export type Garage = {
   amenity_ids: string[];
   image_path: string | null;
   updated_at: string;
+  /** Drivers may pay the owner on the spot. */
+  pay_at_garage: boolean;
+  /** Works on this website now. The same for every garage. */
+  pay_online: boolean;
 };
 
 /** What the form sends. */
 export type GarageInput = Record<'name' | 'address' | 'division' | 'district' | 'area' | 'landmark' | 'postal_code', string> &
-  Pick<Garage, 'latitude' | 'longitude' | 'price_per_hour' | 'total_spaces' | 'vehicle_type' | 'open_time' | 'close_time' | 'is_active' | 'amenity_ids'> & {
+  Pick<Garage, 'latitude' | 'longitude' | 'price_per_hour' | 'total_spaces' | 'vehicle_type' | 'open_time' | 'close_time' | 'is_active' | 'pay_at_garage' | 'amenity_ids'> & {
     description: string;
     image_path: string;
   };

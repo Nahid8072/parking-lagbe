@@ -4,11 +4,14 @@ import type { Status } from '@/components/ui/StatusBadge';
 import type { VehicleType } from '@/features/account/api';
 import { instant, type Period } from '@/features/search/period';
 import { api } from '@/lib/api';
-import { formatDhaka } from '@/lib/format';
+import { formatBDT, formatDhaka } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 export type BookingStatus = Extract<Status, 'pending_payment' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'expired'>;
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded';
+/** `paid` is what SSLCommerz confirmed, and `paid_at_garage` what the owner said. */
+export type PaymentStatus = 'pending' | 'paid' | 'paid_at_garage' | 'failed' | 'refunded' | 'partially_refunded';
+
+export type PaymentMethod = 'online' | 'garage';
 
 /** A booking as its customer sees it. */
 export type Booking = {
@@ -21,6 +24,7 @@ export type Booking = {
   total_price: string;
   status: BookingStatus;
   payment_status: PaymentStatus;
+  payment_method: PaymentMethod;
   payment_deadline: string;
   garage_name: string;
   garage_address: string;
@@ -35,27 +39,42 @@ export type Booking = {
   /** Of the customer's own review. Null until there is one. */
   review_rating: number | null;
   review_comment: string | null;
+  /** The owner said that the driver is here. */
+  arrived: boolean;
+  /** Nobody came to pay at the garage, so the space was given free. */
+  no_show: boolean;
+  /** So long the space waits for a driver who pays at the garage. Null when it does not depend on that. */
+  arrive_by: string | null;
   /** The service's clock when it answered. */
   now: string;
 };
 
 /** What the owner of the garage sees. */
-export type OwnerBooking = Pick<Booking, 'id' | 'garage_id' | 'garage_name' | 'start_time' | 'end_time' | 'total_price' | 'status' | 'payment_status' | 'vehicle_number'> & {
+export type OwnerBooking = Pick<Booking, 'id' | 'garage_id' | 'garage_name' | 'start_time' | 'end_time' | 'total_price' | 'status' | 'payment_status' | 'payment_method' | 'vehicle_number' | 'arrived' | 'no_show' | 'arrive_by'> & {
   customer_name: string;
+  can_record_arrival: boolean;
+  can_record_payment: boolean;
 };
 type Part<T> = { bookings: T[]; more: boolean };
 
 export const paymentLabel: Record<PaymentStatus, string> = {
   pending: 'Not paid',
   paid: 'Paid',
+  paid_at_garage: 'Paid at the garage',
   failed: 'Payment failed',
   refunded: 'Refunded',
   partially_refunded: 'Partly refunded',
 };
 
 /** All of it goes back when a booking is cancelled, so "Paid" alone would worry people. */
-export const paymentText = (b: Pick<Booking, 'status' | 'payment_status'>) =>
-  b.status === 'cancelled' && b.payment_status === 'paid' ? 'Refund on its way' : paymentLabel[b.payment_status];
+export function paymentText(b: Pick<Booking, 'status' | 'payment_status' | 'payment_method' | 'total_price'>) {
+  if (b.status === 'cancelled' && b.payment_status === 'paid') return 'Refund on its way';
+  if (b.payment_method === 'garage' && b.payment_status === 'pending') {
+    if (b.status === 'completed') return 'Payment not recorded';
+    if (b.status === 'confirmed' || b.status === 'in_progress') return `Pay ${formatBDT(b.total_price)} at the garage`;
+  }
+  return paymentLabel[b.payment_status];
+}
 
 /** Decided on 2026-12-31. The view payment.v_refundable_booking applies it. */
 export const refundRule = 'You can cancel until your booking starts and get all of your money back.';
@@ -66,7 +85,8 @@ export const timesOf = (b: Pick<Booking, 'start_time' | 'end_time'>) => `${forma
 export const canCancel = (b: Booking) => b.status === 'pending_payment' || b.status === 'confirmed';
 
 /** Until this moment the space is kept, by the clock of the service. The phone's clock can be wrong. */
-export const deadlineHere = (b: Booking, loadedAt: number) => Date.parse(b.payment_deadline) - Date.parse(b.now) + loadedAt;
+export const deadlineHere = (b: Booking, loadedAt: number) => hereAt(b.payment_deadline, b, loadedAt);
+const hereAt = (time: string, b: Booking, loadedAt: number) => Date.parse(time) - Date.parse(b.now) + loadedAt;
 
 /** The person is part of every key, so one account never sees what another one loaded. */
 function useUserId() {
@@ -93,6 +113,13 @@ export type Quote = {
   hold_minutes: number;
   /** The half hours of that day without a free space. */
   full: string[];
+  /** So long the space waits for a driver who pays at the garage. */
+  arrive_by: string;
+  pay_online: boolean;
+  /** The garage allows it. */
+  pay_at_garage: boolean;
+  /** Why this person cannot pay at the garage now. */
+  garage_refusal: '' | 'unpaid_booking' | 'no_shows';
 };
 
 /** What a time would cost, and whether it is free. Nothing is promised before the booking is made. */
@@ -118,15 +145,19 @@ export function useRefreshBookings() {
 
 export const useBook = () =>
   useMutation({
-    mutationFn: ({ key, garage, period, vehicle }: { key: string; garage: string; period: Period; vehicle: string }) =>
+    mutationFn: ({ key, garage, period, vehicle, pay }: { key: string; garage: string; period: Period; vehicle: string; pay: PaymentMethod }) =>
       api<{ id: string; total_price: string }>('/v1/bookings', {
         method: 'POST',
         idempotencyKey: key,
-        body: { garage_id: garage, vehicle_id: vehicle, start_time: instant(period.day, period.from), end_time: instant(period.day, period.to) },
+        body: { garage_id: garage, vehicle_id: vehicle, start_time: instant(period.day, period.from), end_time: instant(period.day, period.to), payment_method: pay },
       }),
   });
 
 export const useCancel = (id: string) => useMutation({ mutationFn: () => api<void>(`/v1/bookings/${id}/cancel`, { method: 'POST' }) });
+
+/** The owner's two buttons. */
+export const useRecord = (id: string) =>
+  useMutation({ mutationFn: (what: 'arrival' | 'garage-payment') => api<void>(`/v1/owner/bookings/${id}/${what}`, { method: 'POST' }) });
 
 export function useBooking(id: string) {
   const user = useUserId();
@@ -134,9 +165,11 @@ export function useBooking(id: string) {
     queryKey: ['bookings', user, 'one', id],
     enabled: !!user,
     queryFn: ({ signal }) => api<Booking>(`/v1/bookings/${encodeURIComponent(id)}`, { signal }),
-    // The service ends an unpaid booking a few seconds after its deadline. Ask then, in case the push is lost.
-    refetchInterval: ({ state: { data, dataUpdatedAt } }) =>
-      data?.status === 'pending_payment' ? Math.min(3_600_000, Math.max(3000, deadlineHere(data, dataUpdatedAt) - Date.now())) : false,
+    // The service gives the space of an unpaid booking free a few seconds after its last moment. Ask then, in case the push is lost.
+    refetchInterval: ({ state: { data, dataUpdatedAt } }) => {
+      const until = data?.status === 'pending_payment' ? data.payment_deadline : data?.arrive_by;
+      return data && until ? Math.min(3_600_000, Math.max(3000, hereAt(until, data, dataUpdatedAt) - Date.now())) : false;
+    },
   });
 }
 

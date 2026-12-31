@@ -17,6 +17,7 @@ export type Values = {
   position: Position | null;
   price_per_hour: string;
   total_spaces: string;
+  pay_at_garage: boolean;
   open_time: string;
   close_time: string;
   is_active: boolean;
@@ -39,6 +40,7 @@ export const valuesOf = (g?: Garage): Values => ({
   position: g ? { latitude: g.latitude, longitude: g.longitude } : null,
   price_per_hour: g?.price_per_hour.replace(/\.00$/, '') ?? '',
   total_spaces: g ? String(g.total_spaces) : '',
+  pay_at_garage: g?.pay_at_garage ?? false,
   open_time: g?.open_time ?? '',
   close_time: g?.close_time ?? '',
   is_active: g?.is_active ?? true,
@@ -55,7 +57,7 @@ export const steps = [
   { title: 'Photo and name', fields: ['image_path', 'name', 'vehicle_type'] },
   { title: 'Address', fields: ['division', 'district', 'area', 'address', 'landmark', 'postal_code'] },
   { title: 'Location', fields: ['position'] },
-  { title: 'Price and spaces', fields: ['price_per_hour', 'total_spaces'] },
+  { title: 'Price and spaces', fields: ['price_per_hour', 'total_spaces', 'pay_at_garage'] },
   { title: 'Opening hours', fields: ['open_time', 'close_time', 'is_active'] },
   { title: 'Amenities and description', fields: ['amenity_ids', 'description'] },
 ] as const satisfies readonly { title: string; fields: readonly FieldName[] }[];

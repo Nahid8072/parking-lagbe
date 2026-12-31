@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
+import { canPay, payLabel } from '@/features/booking/payChoice';
 import { photoUrl } from '@/features/garage/photo';
 import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { formatBDT, formatHours } from '@/lib/format';
@@ -22,7 +23,7 @@ type Props = { garage: Found | null; open: boolean; onClose: () => void; period:
 
 /** What a tap on a pin opens (PRD 13.3). */
 export function GarageSheet({ garage: g, open, onClose, period, from }: Props) {
-  const why = useCannotBook(g ? { full: !g.spaces_left } : {});
+  const why = useCannotBook(g ? { full: !g.spaces_left, unpayable: !canPay(g) } : {});
   if (!g) return null;
 
   async function go(page: '' | '/book') {
@@ -46,6 +47,7 @@ export function GarageSheet({ garage: g, open, onClose, period, from }: Props) {
         <Fact icon="map-pin">{distanceLabel(g.distance_m, from)}</Fact>
         <Fact icon="star">{ratingLabel(g)}</Fact>
         <Fact icon="clock">{formatHours(g.open_time, g.close_time)}</Fact>
+        <Fact icon="wallet">{payLabel(g)}</Fact>
         {g.amenities.length > 0 && <Fact icon="circle-check">{g.amenities.join(', ')}</Fact>}
       </View>
       <ReviewsButton garage={g} full />
@@ -55,8 +57,9 @@ export function GarageSheet({ garage: g, open, onClose, period, from }: Props) {
 }
 
 /** Why the button is off, or nothing. The service decides again when somebody books. */
-export function useCannotBook({ full, closed }: { full?: boolean; closed?: boolean }): string | undefined {
+export function useCannotBook({ full, closed, unpayable }: { full?: boolean; closed?: boolean; unpayable?: boolean }): string | undefined {
   const session = useSession();
+  if (unpayable) return 'Cannot be booked now';
   if (closed) return 'Closed at this time';
   if (full) return 'Full at this time';
   if (session.status === 'user' && session.role !== 'user') return 'Only drivers can book';

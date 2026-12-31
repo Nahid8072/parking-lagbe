@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/browser/Photo';
 import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
+import { Choices } from '@/components/ui/Choices';
 import { EmptyState, ErrorState } from '@/components/ui/Message';
 import { Notice } from '@/components/ui/Notice';
 import { Page } from '@/components/ui/Page';
@@ -25,14 +26,19 @@ import { toast } from '@/lib/toast';
 import { useNow } from '@/lib/useNow';
 import { space } from '@/theme';
 
-import { useBook, useQuote, useRefreshBookings, type Quote } from './api';
+import { useBook, useQuote, useRefreshBookings, type PaymentMethod, type Quote } from './api';
 import { Lines } from './Lines';
+import { payingOwner, waysToPay } from './payChoice';
 
 const title = 'Book parking';
+const payOptions = [
+  { value: 'online', label: 'Pay now' },
+  { value: 'garage', label: 'Pay at the garage' },
+] as const;
 
 /** Every choice is in the address, so Back and a reload lose nothing. */
 export default function BookScreen() {
-  const { id, day, from, to, vehicle } = useLocalSearchParams<{ id: string; day?: string; from?: string; to?: string; vehicle?: string }>();
+  const { id, day, from, to, vehicle, pay } = useLocalSearchParams<{ id: string; day?: string; from?: string; to?: string; vehicle?: string; pay?: string }>();
   const now = useNow();
   const period = now ? readPeriod({ day, from, to }, now) : null;
   const quote = useQuote(id, period);
@@ -42,7 +48,7 @@ export default function BookScreen() {
 
   if (quote.data && vehicles.data && period) {
     const started = !!day && !!from && period.from !== from && isPast({ day, from }, now);
-    return <Form quote={quote.data} updating={quote.isPlaceholderData} period={period} now={now} started={started} vehicles={vehicles.data} wanted={vehicle} back={back} />;
+    return <Form quote={quote.data} updating={quote.isPlaceholderData} period={period} now={now} started={started} vehicles={vehicles.data} wanted={vehicle} wantedPay={pay} back={back} />;
   }
   const gone = error instanceof ApiError && error.code === 'garage_unavailable';
   return (
@@ -70,9 +76,9 @@ export default function BookScreen() {
   );
 }
 
-type Props = { quote: Quote; updating: boolean; period: Period; now: number; started: boolean; vehicles: Vehicle[]; wanted?: string; back: Href };
+type Props = { quote: Quote; updating: boolean; period: Period; now: number; started: boolean; vehicles: Vehicle[]; wanted?: string; wantedPay?: string; back: Href };
 
-function Form({ quote: q, updating, period, now, started, vehicles, wanted, back }: Props) {
+function Form({ quote: q, updating, period, now, started, vehicles, wanted, wantedPay, back }: Props) {
   const book = useBook();
   const refresh = useRefreshBookings();
   const [problem, setProblem] = useState<{ choice: string; text: string }>();
@@ -83,7 +89,9 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
   const kind = vehicleTypeLabel(q.vehicle_type);
   const fitting = vehicles.filter((v) => v.vehicle_type === q.vehicle_type);
   const vehicle = fitting.find((v) => v.id === wanted) ?? fitting[0];
-  const choice = JSON.stringify([q.garage_id, period, vehicle?.id]);
+  const { ways, note, none } = waysToPay(q);
+  const pay: PaymentMethod = ways.find((w) => w === wantedPay) ?? ways[0] ?? 'online';
+  const choice = JSON.stringify([q.garage_id, period, vehicle?.id, pay]);
   const why = updating ? undefined : !q.is_open ? 'Garage is closed during selected time' : !q.spaces_left ? 'No parking is available for this period' : undefined;
   const billed = Number(q.billable_hours);
   const start = instant(period.day, period.from);
@@ -94,7 +102,7 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
     setProblem(undefined);
     if (sent.current.choice !== choice) sent.current = { choice, key: randomId() };
     try {
-      const made = await book.mutateAsync({ key: sent.current.key, garage: q.garage_id, period, vehicle: vehicle.id });
+      const made = await book.mutateAsync({ key: sent.current.key, garage: q.garage_id, period, vehicle: vehicle.id, pay });
       if (made.total_price !== q.total_price) toast.info(`The price has changed. The total is now ${formatBDT(made.total_price)}`);
       router.replace(`/bookings/${made.id}` as Href);
     } catch (e) {
@@ -112,10 +120,10 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
       bar={
         <ActionBar
           total={formatBDT(q.total_price)}
-          note={updating ? 'Updating…' : why ? (q.is_open ? 'Full at this time' : 'Closed at this time') : vehicle ? `for ${hours(billed)}` : 'Add a vehicle first'}
+          note={updating ? 'Updating…' : none ? 'Cannot be booked now' : why ? (q.is_open ? 'Full at this time' : 'Closed at this time') : vehicle ? `for ${hours(billed)}` : 'Add a vehicle first'}
           label="Confirm booking"
           loading={updating}
-          disabled={!!why || !vehicle}
+          disabled={!!why || !!none || !vehicle}
           onPress={confirm}
         />
       }
@@ -132,6 +140,7 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
           <Txt variant="small">{formatHours(q.open_time, q.close_time)}</Txt>
         </View>
       </View>
+      {none && <Notice>{none}</Notice>}
       {started && <Notice tone="info">The time you chose has started. This is the next one.</Notice>}
       <PeriodFields value={period} now={now} onChange={keepInAddress} limits={{ open: q.open_time, close: q.close_time, full: updating ? [] : q.full }} />
       {why ? <Notice>{why}</Notice> : <StatusBadge status="available" label={spacesLabel(q.spaces_left)} />}
@@ -153,12 +162,19 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
           <Button label="Add a vehicle" variant="secondary" icon="plus" full href="/vehicles/new" />
         </View>
       )}
+      {ways.length > 1 && <Choices label="How do you want to pay?" options={payOptions} value={pay} onChange={(value) => keepInAddress({ pay: value })} />}
+      {note && <Notice tone="info">{note}</Notice>}
+      {ways.length > 0 && pay === 'garage' && (
+        <Txt>{`Pay ${formatBDT(q.total_price)} to the owner with ${payingOwner}. Be there by ${formatDhaka(q.arrive_by, 'time')}, or the space is given to someone else. You can cancel free until your time starts.`}</Txt>
+      )}
       <Lines
         lines={[
           ['Price per hour', formatBDT(q.hourly_rate)],
           ['Time you pay for', hours(billed)],
           ['Total', formatBDT(q.total_price)],
-          ['Pay by', startsFirst ? `${formatDhaka(start, 'time')}, when your time starts` : `${q.hold_minutes} minutes after you book`],
+          ['Pay', pay === 'garage' && ways.length ? 'At the garage' : null],
+          ['Be there by', pay === 'garage' && ways.length ? formatDhaka(q.arrive_by, 'time') : null],
+          ['Pay by', pay === 'garage' || none ? null : startsFirst ? `${formatDhaka(start, 'time')}, when your time starts` : `${q.hold_minutes} minutes after you book`],
         ]}
       />
       {problem?.choice === choice && <Notice>{problem.text}</Notice>}

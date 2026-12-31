@@ -37,7 +37,7 @@ export function CancelButton({ booking: b, full }: { booking: Booking; full?: bo
         open={asking}
         onClose={() => setAsking(false)}
         title="Cancel this booking?"
-        message={`Are you sure you want to cancel this parking reservation?\n\n${b.garage_name}\n${formatDhaka(b.start_time, 'date')}, ${timesOf(b)}\n${paid ? `You paid ${formatBDT(b.total_price)}. All of it goes back to you, the way you paid. Banks can take some days.` : 'You have not paid anything.'}`}
+        message={`Are you sure you want to cancel this parking reservation?\n\n${b.garage_name}\n${formatDhaka(b.start_time, 'date')}, ${timesOf(b)}\n${paid ? `You paid ${formatBDT(b.total_price)}. All of it goes back to you, the way you paid. Banks can take some days.` : b.payment_status === 'paid_at_garage' ? `You paid ${formatBDT(b.total_price)} to the owner. We cannot return it, so ask the owner first.` : 'You have not paid anything.'}`}
         confirmLabel="Cancel booking"
         cancelLabel="Keep booking"
         onConfirm={confirm}

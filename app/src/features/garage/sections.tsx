@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/browser/Icon';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Chip } from '@/components/ui/Chip';
 import { Choices } from '@/components/ui/Choices';
 import { FieldGroup, FieldNote } from '@/components/ui/Field';
@@ -106,6 +107,12 @@ function PriceSection({ onEnter }: SectionProps) {
     <>
       <Input label="Price per hour" kind="amount" prefix="৳" value={values.price_per_hour} onChangeText={(price_per_hour) => set({ price_per_hour })} error={errors.price_per_hour} placeholder="45" autoComplete="off" maxLength={8} onSubmitEditing={onEnter} />
       <Input label="Parking spaces" kind="number" value={values.total_spaces} onChangeText={(total_spaces) => set({ total_spaces })} error={errors.total_spaces} hint="How many vehicles fit at the same time" autoComplete="off" maxLength={4} onSubmitEditing={onEnter} />
+      <View>
+        <Checkbox label="Drivers can pay me at the garage" checked={values.pay_at_garage} onChange={(pay_at_garage) => set({ pay_at_garage })} />
+        <Txt variant="small" color="neutralText">
+          They pay you with cash, bKash or Nagad. We take no share and make no refunds. When a driver comes, press “Driver is here” in your bookings within 30 minutes. If you do not, the space is given free.
+        </Txt>
+      </View>
     </>
   );
 }

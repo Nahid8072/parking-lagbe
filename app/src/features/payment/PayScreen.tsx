@@ -65,12 +65,13 @@ function Loaded({ booking: b, loadedAt, test, back }: { booking: Booking; loaded
 
   if (b.status !== 'pending_payment') {
     const paid = b.payment_status === 'paid';
+    const garage = b.payment_method === 'garage';
     return (
       <Page title="Pay" back={back} narrow>
         <EmptyState
-          icon={paid ? 'circle-check' : 'clock'}
-          title={paid ? 'This booking is paid' : 'This booking can no longer be paid'}
-          text={b.status === 'expired' ? 'Payment deadline has passed, so the space was given back.' : undefined}
+          icon={paid ? 'circle-check' : garage ? 'warehouse' : 'clock'}
+          title={paid ? 'This booking is paid' : garage ? 'You pay for this booking at the garage' : 'This booking can no longer be paid'}
+          text={b.status === 'expired' && !garage ? 'Payment deadline has passed, so the space was given back.' : undefined}
           action={{ label: 'See the booking', href: back }}
         />
       </Page>
