@@ -16,6 +16,7 @@ import { Txt } from '@/components/ui/Txt';
 import { vehicleTypeLabel } from '@/features/account/api';
 import { errorText } from '@/lib/errors';
 import { formatBDT, formatHours } from '@/lib/format';
+import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { toast } from '@/lib/toast';
 import { data as attributes } from '@/lib/web';
 import { space } from '@/theme';
@@ -94,6 +95,7 @@ function GarageCard({ garage: g }: { garage: Garage }) {
       <View style={styles.buttons}>
         <Button label="Edit" aria={`Edit ${g.name}`} variant="secondary" icon="pencil" href={`/owner/garages/${g.id}/edit` as Href} />
         <Button label="Bookings" aria={`Bookings of ${g.name}`} variant="secondary" icon="calendar" href={`/owner/bookings?garage=${g.id}` as Href} />
+        <ReviewsButton garage={g} named />
         {g.is_active ? (
           <Button label="Close" aria={`Close ${g.name}`} variant="plain" onPress={() => setAsking(true)} />
         ) : (

@@ -57,6 +57,10 @@ ${tablet} { [data-overlay=full] [data-panel] { container-type: normal; } [data-p
 [data-enter][data-enter] { animation: page-in ${durations.page}ms ${curves.out}; }
 [data-shimmer][data-shimmer] { animation: shimmer ${durations.shimmer}ms ease-in-out infinite alternate; }
 [data-spin][data-spin] { animation: spin ${durations.spin}ms linear infinite; }
+[data-stars] { display: flex; margin: 0 -${space.sm}px; }
+[data-stars] label { position: relative; display: flex; align-items: center; justify-content: center; width: 52px; height: 48px; cursor: pointer; border-radius: ${radius.md}px; }
+[data-stars] input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+[data-stars] label:has(:focus-visible) { outline: 3px solid ${colors.primary}; }
 [data-tick] path { stroke-dasharray: 1; animation: tick ${durations.tick}ms ${curves.out}; }
 @keyframes tick { from { stroke-dashoffset: 1; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }

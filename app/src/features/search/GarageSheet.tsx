@@ -9,6 +9,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
 import { photoUrl } from '@/features/garage/photo';
+import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { formatBDT, formatHours } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { space } from '@/theme';
@@ -47,6 +48,7 @@ export function GarageSheet({ garage: g, open, onClose, period, from }: Props) {
         <Fact icon="clock">{formatHours(g.open_time, g.close_time)}</Fact>
         {g.amenities.length > 0 && <Fact icon="circle-check">{g.amenities.join(', ')}</Fact>}
       </View>
+      <ReviewsButton garage={g} full />
       <Button label="View details" variant="secondary" full onPress={() => go('')} />
     </Sheet>
   );

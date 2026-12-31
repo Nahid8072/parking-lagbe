@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
 import { vehicleTypeLabel } from '@/features/account/api';
 import { photoUrl } from '@/features/garage/photo';
+import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { metresBetween } from '@/lib/distance';
 import { ApiError, errorText } from '@/lib/errors';
 import { formatBDT, formatHours } from '@/lib/format';
@@ -83,6 +84,7 @@ function Loaded({ garage: g, period, now }: { garage: Details; period: Period; n
           {origin && <Fact icon="locate">{distanceLabel(metresBetween(origin.position, g), origin.name)}</Fact>}
           <Fact icon="star">{ratingLabel(g)}</Fact>
           <Fact icon="car">{`${g.total_spaces} ${g.total_spaces === 1 ? 'space' : 'spaces'} in all, for: ${vehicleTypeLabel(g.vehicle_type)}`}</Fact>
+          <ReviewsButton garage={g} full />
           <Button
             label="Directions"
             variant="secondary"

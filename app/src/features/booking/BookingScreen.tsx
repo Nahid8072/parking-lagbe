@@ -10,6 +10,9 @@ import { Loading, Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
 import { usePaymentsOf } from '@/features/payment/api';
+import { canReview } from '@/features/review/api';
+import { Stars } from '@/features/review/Stars';
+import { WriteReview } from '@/features/review/WriteReview';
 import { hours } from '@/features/search/period';
 import { ApiError, errorText } from '@/lib/errors';
 import { formatBDT, formatDhaka } from '@/lib/format';
@@ -95,6 +98,16 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
         </Txt>
         <Txt color="neutralText">{[b.garage_address, b.garage_area, b.garage_district].join(', ')}</Txt>
       </View>
+      {canReview(b) && <WriteReview booking={b} full />}
+      {b.review_rating !== null && (
+        <Card>
+          <Txt variant="cardTitle" headingLevel={2}>
+            Review submitted
+          </Txt>
+          <Stars rating={b.review_rating} />
+          {b.review_comment && <Txt>{b.review_comment}</Txt>}
+        </Card>
+      )}
       {!over && (
         <Button
           label="Directions"
@@ -117,7 +130,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
           ['Pay by', pending ? formatDhaka(b.payment_deadline) : null],
         ]}
       />
-      {over && <Button label="Book again" full href={`/garages/${b.garage_id}` as Href} />}
+      {over && <Button label="Book again" variant={canReview(b) ? 'secondary' : 'primary'} full href={`/garages/${b.garage_id}` as Href} />}
       {canCancel(b) && <CancelButton booking={b} full />}
     </Page>
   );

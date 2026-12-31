@@ -32,6 +32,9 @@ export type Booking = {
   vehicle_number: string | null;
   /** The payment that confirmed this booking. */
   paid_payment_id: string | null;
+  /** Of the customer's own review. Null until there is one. */
+  review_rating: number | null;
+  review_comment: string | null;
   /** The service's clock when it answered. */
   now: string;
 };
