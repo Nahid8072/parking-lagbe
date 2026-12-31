@@ -17,7 +17,7 @@ States: Not started, In progress, Partial, Done.
 | 7 | Map, location and discovery | Partial | |
 | 8 | Booking | Done | 2026-12-31 |
 | 9 | Payment | Partial | |
-| 10 | Reviews | Not started | |
+| 10 | Reviews | Done | 2026-12-31 |
 | 11 | Home, dashboards and notifications | Not started | |
 | 12 | Full mobile UI and speed audit | Not started | |
 | 13 | Full functional testing | Not started | |
@@ -58,8 +58,9 @@ States: Not started, In progress, Partial, Done.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
-- For Step 9: put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env` (not into the chat), and say whether Claude Code may open a tunnel, so that SSLCommerz can reach this computer for the test.
-- `parking-dev` does not have the migrations `20261231000001_booking_views.sql` and `20261231000002_payments.sql` yet. Say yes, and Claude Code pushes them.
+- Before Step 11: say whether drivers may also **pay at the garage** (cash, bKash or Nagad straight to the owner, who then presses "Payment received"). Claude Code suggested it, because the user has no trade license for now and prefers other options than SSLCommerz. Not decided, not built, and not in the guide.
+- To finish Step 9, at the latest before Step 13: put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env` (not into the chat), and say whether Claude Code may open a tunnel, so that SSLCommerz can reach this computer for the test.
+- `parking-dev` does not have the migrations `20261231000001_booking_views.sql`, `20261231000002_payments.sql` and `20261231000003_reviews.sql` yet. Say yes, and Claude Code pushes them.
 - Step 8 uses the five defaults on rewards, billing, payment deadline, overnight parking and roles. Say so if one should be different.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
@@ -77,7 +78,8 @@ States: Not started, In progress, Partial, Done.
 - Whether the website notices a used up Google quota is built from Google's documented behaviour and tested only with a stand-in.
 - On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
-- An owner's garage has no button for reviews until Step 10.
+- Seen once in WebKit, while this computer was very slow: after "Clear all" in the filters, the list was right but the address kept the old filters. It then passed 5 times out of 5. Not proven: `overlaysClosed()` stops waiting after about a second, and a closing sheet then undoes the change. Look at it in Step 12.
+- A review cannot be changed or deleted in the website. The PRD does not ask for it. An admin can delete one in the database, and the rating follows.
 - SSLCommerz takes ৳10 to ৳500,000. A booking outside that cannot be paid, and a garage may charge less than ৳10 an hour.
 - Built from SSLCommerz's own libraries and general knowledge, not yet seen from the sandbox: the answers to a refund and to a question about a refund, and whether it accepts "Not given" as the phone number of someone without one.
 - A payment with a wrong amount or a risk mark, and a refund that was refused or whose answer was lost, wait for a person. Nobody is told except by the log of payment-service and `payment.v_needs_person` (README).
@@ -115,6 +117,35 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 10: Reviews (2026-12-31) - Done
+
+Steps 7 and 9 are still Partial. The user asked for this step knowing that.
+
+**Done**
+- 10.1 `POST /v1/bookings/{id}/review` and `GET /v1/garages/{id}/reviews` in garage-service (`services/internal/garage/review.go`), 20 on a page. The gateway sends only the first of the booking paths there. New migration `20261231000003_reviews.sql`
+- 10.2 `review_rating` and `review_comment` on a customer's bookings, read from the review itself. No stored flag
+- 10.3 Write review (`app/src/features/review/`), on every paid, completed booking until it is sent. The stars are real radio buttons
+- 10.4 View reviews: a sheet on the garage page, over the sheet of a pin, and on the owner's garages. First names only, and "Md." keeps the next name
+- 10.5 "No reviews yet", never a number or stars
+
+**Checks** (local database, services in Docker, production build)
+- Passed: every row of PRD 28.6, in `review_test.go` and `review.spec.ts`. Deleting a review is tested only in Go
+- Passed: all 33 Go tests, none skipped, and `go vet`. Also: six reviews sent at once save one, and nobody can review another's booking
+- Passed: through the gateway, the review path reached garage-service, and the list, one booking, quote and cancel reached booking-service
+- Passed: 11 review tests and quick audit of the review sheets and changed pages, in Chromium and WebKit. Looked at by eye: 390, 320 and 1366 px, Chromium
+- Passed: the older browser tests in Chromium and WebKit, `tsc`, `expo lint`, `expo install --check`
+- First page: 489 KB of JavaScript with gzip (was 484, limit 550)
+- Failed at first: many WebKit tests, because the computer was out of memory. Run in small groups they all passed, the last one 3 times. One search test, see Known problems
+- Not run: the audit of pages this step did not change, CI, `go test -race` (no C compiler here), `supabase db reset` with the new migration, and a real phone
+
+**Different from the guide**
+- Search cards have no "View reviews", because the whole card is a link. The garage page and the pin's sheet have it
+- Changed in the tests: the stand-in map hides a pin until it has a position, which had counted as a layout shift. The bookings test looks on later pages too, because old runs fill the first
+
+**For the next step**
+- `ReviewsButton` and `Stars` can be used on the dashboards
+- WebKit here: one worker and a few test files at a time
 
 ### Step 9: Payment (2026-12-31) - Partial
 
