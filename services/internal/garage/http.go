@@ -1,7 +1,9 @@
 package garage
 
 import (
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
@@ -28,7 +30,7 @@ func answer(w http.ResponseWriter, r *http.Request, status int, v any, err error
 	platform.WriteJSON(w, status, v)
 }
 
-func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) http.Handler {
+func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client, google Google) http.Handler {
 	r := platform.NewRouter()
 
 	r.With(platform.LimitReads(rdb, "garage")).Get("/v1/amenities", func(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +41,69 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 		answer(w, r, 200, a, err)
 	})
 
-	// The owner's own garages. What customers see of a garage gets its own address.
+	// Open to guests.
+	public := r.With(platform.LimitReads(rdb, "garage"))
+	public.Get("/v1/garages/search", func(w http.ResponseWriter, r *http.Request) {
+		q, bad := readSearch(r.URL.Query(), time.Now())
+		if bad != nil {
+			bad.Write(w)
+			return
+		}
+		body, err := s.CachedSearch(r.Context(), rdb, q)
+		if err != nil {
+			platform.Fail(w, r, err, problems)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(body)
+	})
+	public.Get("/v1/garages/{id}", func(w http.ResponseWriter, r *http.Request) {
+		p, bad := readPeriod(r.URL.Query(), time.Now())
+		if bad != nil {
+			bad.Write(w)
+			return
+		}
+		g, err := s.Details(r.Context(), chi.URLParam(r, "id"), p)
+		answer(w, r, 200, g, err)
+	})
+	mayAskGoogle := func(r *http.Request) func() bool {
+		return func() bool {
+			return platform.Allow(r.Context(), rdb, "google:"+platform.ClientAddress(r), googlePerMinute, time.Minute)
+		}
+	}
+	public.Get("/v1/places", func(w http.ResponseWriter, r *http.Request) {
+		text, session := r.URL.Query().Get("q"), r.URL.Query().Get("session")
+		if platform.Tidy(&text); !platform.Fits(text, 0, 80) || !uuid.MatchString(session) {
+			badSession.Write(w)
+			return
+		}
+		m, err := s.find(r.Context(), google, mayAskGoogle(r), text, session)
+		answer(w, r, 200, m, err)
+	})
+	public.Get("/v1/places/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, session := chi.URLParam(r, "id"), r.URL.Query().Get("session")
+		if !placeID.MatchString(id) || !uuid.MatchString(session) {
+			badSession.Write(w)
+			return
+		}
+		if google.Key == "" || !mayAskGoogle(r)() {
+			noGoogle.Write(w)
+			return
+		}
+		at, err := google.Position(r.Context(), id, session)
+		if err != nil {
+			slog.Error("place lookup failed", "request_id", platform.RequestID(r.Context()), "err", err)
+			noGoogle.Write(w)
+			return
+		}
+		if !inBangladesh(at.Latitude, at.Longitude) {
+			platform.Invalid(badPosition).Write(w)
+			return
+		}
+		platform.WriteJSON(w, 200, at)
+	})
+
+	// The owner's own garages.
 	r.Route("/v1/owner/garages", func(r chi.Router) {
 		r.Use(authn, auth.RequireRole("owner"))
 		r.Get("/", func(w http.ResponseWriter, r *http.Request) {

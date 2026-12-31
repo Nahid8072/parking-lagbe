@@ -16,6 +16,8 @@ type Props = {
   children: ReactNode;
   /** Stays in view under the scrolling content. Put the main button here. */
   footer?: ReactNode;
+  /** Stays in view above the scrolling content, such as a map, which must not scroll with it. */
+  top?: ReactNode;
   /** Fills the screen of a phone, for the map. */
   full?: boolean;
 };
@@ -24,7 +26,7 @@ type Props = {
  * A bottom sheet on phones and a centred dialog from 768 px. Escape, the backdrop,
  * the close button, the browser's Back button and dragging the handle all close it.
  */
-export function Sheet({ open, onClose, title, children, footer, full = false }: Props) {
+export function Sheet({ open, onClose, title, children, footer, top: above, full = false }: Props) {
   const titleId = useId();
   const { top, bottom } = useSafeAreaInsets();
   return (
@@ -35,6 +37,7 @@ export function Sheet({ open, onClose, title, children, footer, full = false }: 
         </Txt>
         <IconButton icon="x" label="Close" onPress={onClose} />
       </View>
+      {above}
       <ScrollView {...data({ scrollArea: '' })} tabIndex={0} style={[styles.scroll, full && styles.fill]} contentContainerStyle={[styles.content, { paddingBottom: space.lg + (footer ? 0 : bottom) }]}>
         {children}
       </ScrollView>

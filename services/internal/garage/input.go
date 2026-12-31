@@ -81,8 +81,8 @@ func (c *Change) check(isNew bool, userID string) *platform.Problem {
 	if (c.Latitude == nil) != (c.Longitude == nil) || isNew && c.Latitude == nil {
 		return platform.Invalid("Select the garage location")
 	}
-	if c.Latitude != nil && (*c.Latitude < south || *c.Latitude > north || *c.Longitude < west || *c.Longitude > east) {
-		return platform.Invalid("Select a location in Bangladesh")
+	if c.Latitude != nil && !inBangladesh(*c.Latitude, *c.Longitude) {
+		return platform.Invalid(badPosition)
 	}
 	if (isNew || c.PricePerHour != nil) && (c.PricePerHour == nil || !price.MatchString(*c.PricePerHour) || strings.Trim(*c.PricePerHour, "0.") == "") {
 		return platform.Invalid("Enter a valid hourly price")

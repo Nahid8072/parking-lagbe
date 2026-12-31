@@ -24,6 +24,36 @@ ${desktop} {
   [data-only=phone][data-only] { display: none; }
 }
 
+/* The search page. A phone shows the list or the map, a desktop shows the map next to the list. */
+[data-panes][data-panes] { flex-direction: row; }
+[data-panes=list] [data-pane=map][data-pane], [data-panes=map] [data-pane=list][data-pane] { display: none; }
+${desktop} {
+  [data-panes=map] [data-pane=list][data-pane] { display: flex; flex: 0 0 440px; }
+  [data-panes=map] [data-pane=list] [data-grid][data-grid] { grid-template-columns: minmax(0, 1fr); }
+}
+/* Scrolls sideways up to the edges of the page. */
+[data-side-row][data-side-row] { margin: 0 -${space.lg}px; }
+[data-side-row] > div { padding: 0 ${space.lg}px; }
+${tablet} { [data-side-row][data-side-row] { margin: 0 -${space.xl}px; } [data-side-row] > div { padding: 0 ${space.xl}px; } }
+[data-search-bar][data-search-bar] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: ${space.sm}px; width: 100%; max-width: ${contentWidth}px; margin: 0 auto; padding: ${space.sm}px ${space.lg}px; }
+${tablet} { [data-search-bar][data-search-bar] { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; padding: ${space.md}px ${space.xl}px; } }
+/* Room for the fields under it, also on the smallest phones. */
+[data-picker-map][data-picker-map] { flex: 0 0 40%; min-height: 0; }
+[data-overlay=full] [data-panel] { container-type: size; }
+/* The keyboard is open: what is typed matters more. */
+@container (max-height: 440px) { [data-picker-map][data-picker-map] { display: none; } }
+${tablet} { [data-overlay=full] [data-panel] { container-type: normal; } [data-picker-map][data-picker-map] { flex-basis: 280px; } }
+[data-map] { position: relative; width: 100%; height: 100%; overflow: hidden; background: ${colors.neutralFill}; }
+[data-map-cover] { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: ${colors.background}; }
+[data-pin] { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+[data-pin] > div { box-sizing: border-box; min-width: 32px; height: 32px; padding: 0 6px; display: flex; align-items: center; justify-content: center; border: 2px solid ${colors.white}; border-radius: ${radius.full}px;
+  color: ${colors.white}; background: ${colors.primary}; font: 700 14px/20px ${fontFamily}; transition: transform ${durations.change}ms ${curves.out}; }
+[data-pin=full] > div { background: ${colors.danger}; }
+[data-pin=group] > div { min-width: 40px; height: 40px; color: ${colors.deepPurple}; background: ${colors.lightLavender}; border-color: ${colors.primary}; }
+[data-pin][data-best] > div { box-shadow: 0 0 0 3px ${colors.lavender}; }
+[data-pin][data-selected] > div { background: ${colors.deepPurple}; transform: scale(1.25); }
+[data-me] { width: 18px; height: 18px; box-sizing: border-box; border: 3px solid ${colors.white}; border-radius: ${radius.full}px; background: ${colors.info}; box-shadow: 0 0 0 2px ${colors.info}; }
+
 [data-enter][data-enter] { animation: page-in ${durations.page}ms ${curves.out}; }
 [data-shimmer][data-shimmer] { animation: shimmer ${durations.shimmer}ms ease-in-out infinite alternate; }
 [data-spin][data-spin] { animation: spin ${durations.spin}ms linear infinite; }

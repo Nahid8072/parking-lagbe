@@ -9,6 +9,8 @@ export type AuditPage = {
   signedInAs?: string;
   /** The button that opens a sheet, which is then checked instead of the page. */
   tap?: string;
+  /** A second button, in that sheet, that opens another sheet. */
+  then?: string;
 };
 
 // Made by make-accounts.mjs. Run it before the audit.
@@ -19,13 +21,32 @@ export const newOwner = 'e2e/.auth/newOwner.json';
 /** For tests that add garages, so that they do not change what the audit sees. */
 export const testOwner = 'e2e/.auth/testOwner.json';
 const data = 'e2e/.auth/data.json';
-const { vehicle, garage } = existsSync(data) ? JSON.parse(readFileSync(data, 'utf8')) : { vehicle: 'run-make-accounts-first', garage: 'run-make-accounts-first' };
+const none = 'run-make-accounts-first';
+const { vehicle, garage, searched } = existsSync(data) ? JSON.parse(readFileSync(data, 'utf8')) : { vehicle: none, garage: none, searched: {} };
+/** The garages of the search tests, by name. */
+export const garages: Record<string, string> = searched;
+/** Where they are. */
+export const sylhet = '/map?place=Ambarkhana&lat=24.90400&lng=91.87000';
+/** Close enough that the map shows them apart. */
+export const sylhetClose = `${sylhet}&radius=2000`;
+const longName = garages['Shahjalal Uposhahar Underground Parking Beside The Central Community Centre'];
 const formSteps = [1, 2, 3, 4, 5, 6];
 
 // Add every screen here in the step that builds it.
 export const pages: AuditPage[] = [
   { name: 'home', path: '/' },
-  { name: 'map', path: '/map' },
+  { name: 'search', path: '/map' },
+  { name: 'search-list', path: sylhet },
+  { name: 'search-map', path: `${sylhet}&view=map` },
+  { name: 'search-pin', path: `${sylhetClose}&view=map`, tap: 'Ambarkhana Point Parking, ৳45.50 per hour, 3 spaces left' },
+  { name: 'search-empty', path: '/map?place=Teknaf&lat=20.86000&lng=92.30000&radius=2000&max=5' },
+  { name: 'search-place', path: sylhet, tap: 'Search near Ambarkhana. Change the place' },
+  { name: 'search-filters', path: `${sylhet}&vehicle=suv&max=20000&free=1&sort=price`, tap: 'Filters (4)' },
+  { name: 'search-location', path: sylhet, tap: 'Search near Ambarkhana. Change the place', then: 'Use my location' },
+  { name: 'garage', path: `/garages/${longName}` },
+  { name: 'garage-gone', path: '/garages/00000000-0000-0000-0000-000000000000' },
+  { name: 'garage-book', path: `/garages/${longName}/book`, signedInAs: customer },
+  { name: 'owner-search', path: sylhet.replace('/map', '/garages'), signedInAs: owner },
   { name: 'bookings', path: '/bookings' },
   { name: 'notifications', path: '/notifications' },
   { name: 'profile', path: '/profile' },

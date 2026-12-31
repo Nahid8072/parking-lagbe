@@ -1,4 +1,4 @@
-import { usePathname, useUnstableGlobalHref } from 'expo-router';
+import { usePathname, useUnstableGlobalHref, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { withNext } from '@/lib/next';
@@ -44,7 +44,10 @@ export function CustomerGuard({ children }: { children: ReactNode }) {
 
 function OwnerElsewhere() {
   const now = usePathname();
-  const [path] = useState(now); // it changes while the router moves
+  const href = useUnstableGlobalHref();
+  const [[path, all]] = useState([now, href]); // they change while the router moves
   if (path === '/profile') return <GoTo href="/owner/profile" />;
+  // Owners may look at every garage, but without the tabs of a customer.
+  if (path === '/map') return <GoTo href={all.replace('/map', '/garages') as Href} />;
   return <WrongRole role="owner" quiet={path === '/'} />;
 }

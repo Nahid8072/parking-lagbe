@@ -317,24 +317,6 @@ func TestAll(t *testing.T) {
 			t.Fatal(r)
 		}
 	})
-	t.Run("search", func(t *testing.T) {
-		q, _ := os.ReadFile("../internal/garage/search.sql")
-		rows, err := open(t, "svc_garage").Query(ctx, string(q), 90.39, 23.82, 5000.0, at(10, 0), at(11, 0), "car")
-		if err != nil {
-			t.Fatal(err)
-		}
-		n := 0
-		for rows.Next() {
-			n++
-			v, _ := rows.Values()
-			if n == 1 {
-				t.Log(v)
-			}
-		}
-		if rows.Err() != nil || n == 0 {
-			t.Fatal(rows.Err(), n)
-		}
-	})
 	t.Run("role in token", func(t *testing.T) {
 		r := one[string](t, adm, `select account.access_token_hook(jsonb_build_object('user_id',$1::text,'claims','{}'::jsonb))#>>'{claims,user_role}'`, u)
 		if r != "user" {

@@ -27,9 +27,6 @@ func Rank(cs []Candidate, radiusM float64, w Weights) []Candidate {
 	for _, c := range cs {
 		lo, hi = min(lo, c.Price), max(hi, c.Price)
 	}
-	// With few reviews the rating is pulled towards 3.8, so an unrated garage is
-	// treated as average and one 5-star review does not win outright.
-	const prior, priorWeight = 3.8, 5.0
 	for i := range cs {
 		c := &cs[i]
 		d := 1 - min(c.DistanceM/radiusM, 1)
@@ -37,12 +34,19 @@ func Rank(cs []Candidate, radiusM float64, w Weights) []Candidate {
 		if hi > lo {
 			p = (hi - c.Price) / (hi - lo)
 		}
-		n := float64(c.Reviews)
-		r := (prior*priorWeight + c.AvgRating*n) / (priorWeight + n) / 5
+		r := fairRating(c.AvgRating, c.Reviews) / 5
 		c.Score = w.Distance*d + w.Price*p + w.Rating*r
 	}
 	slices.SortFunc(cs, func(a, b Candidate) int {
 		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.DistanceM, b.DistanceM), cmp.Compare(a.ID, b.ID))
 	})
 	return cs
+}
+
+// With few reviews the rating is pulled towards 3.8, so an unrated garage is
+// treated as average and one 5-star review does not win outright.
+func fairRating(avg float64, reviews int) float64 {
+	const prior, priorWeight = 3.8, 5.0
+	n := float64(reviews)
+	return (prior*priorWeight + avg*n) / (priorWeight + n)
 }

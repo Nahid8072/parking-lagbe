@@ -21,7 +21,7 @@ func TestGarageService(t *testing.T) {
 		t.Fatal(err)
 	}
 	rdb := testRedis()
-	h := garage.Routes(&garage.Store{DB: open(t, "svc_garage")}, authn, rdb)
+	h := garage.Routes(&garage.Store{DB: open(t, "svc_garage")}, authn, rdb, garage.Google{})
 	send, want := caller(t, h), wants(t)
 	// Many more writes than one person may send in a minute.
 	call := func(token, method, path, body string) (int, map[string]any, string) {
