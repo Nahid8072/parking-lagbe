@@ -70,7 +70,7 @@ test('the list: recommendations, filters in the address, Back and reload', async
   await expect(page.getByLabel('Highest price per hour')).toHaveValue('56');
   await button(page, 'Clear all').click();
   await expect(page.getByText('5 garages, nearest first')).toBeVisible();
-  expect(params(page)).toEqual({ place: 'Ambarkhana', lat: '24.90400', lng: '91.87000' });
+  await expect.poll(() => params(page)).toEqual({ place: 'Ambarkhana', lat: '24.90400', lng: '91.87000' }); // follows the page a moment later
   expect(googleRequests.get(page)).toEqual([]);
 });
 
