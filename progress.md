@@ -15,7 +15,7 @@ States: Not started, In progress, Partial, Done.
 | 5 | Sign-in, roles and profile | Done | 2026-12-29 |
 | 6 | Garage management | Done | 2026-12-29 |
 | 7 | Map, location and discovery | Partial | |
-| 8 | Booking | Not started | |
+| 8 | Booking | Done | 2026-12-31 |
 | 9 | Payment | Not started | |
 | 10 | Reviews | Not started | |
 | 11 | Home, dashboards and notifications | Not started | |
@@ -58,6 +58,8 @@ States: Not started, In progress, Partial, Done.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
+- `parking-dev` does not have the new migration `20261231000001_booking_views.sql` yet. Say yes, and Claude Code pushes it.
+- Step 8 uses the five defaults on rewards, billing, payment deadline, overnight parking and roles. Say so if one should be different.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
 - Vercel comes last, the user said on 2026-12-31. The Vercel items above can wait until then.
@@ -74,7 +76,9 @@ States: Not started, In progress, Partial, Done.
 - Whether the website notices a used up Google quota is built from Google's documented behaviour and tested only with a stand-in.
 - On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
-- The Bookings button on an owner's garage opens the bookings page, which is empty until Step 8. The card has no button for reviews until Step 10.
+- An owner's garage has no button for reviews until Step 10.
+- "Pay" opens a page that says payment is not ready. Step 9 builds it, so until then every booking expires unless it is cancelled.
+- The owner's bookings refresh every 30 seconds. Only customers get a push.
 - Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
 
 ## Log
@@ -108,6 +112,38 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 8: Booking (2026-12-31) - Done
+
+**Done**
+- 8.1 My bookings by status, one booking, and the owner's bookings (`services/internal/booking/read.go`). They read garages and customers through the views `booking.v_garage` and `booking.v_booking` in a new migration
+- 8.2 `GET /v1/bookings/quote`: hours, total, spaces left, and the full half hours of that day
+- 8.3 Booking form. Choices are in the address. Closed and full times cannot be chosen and say why. Each set of choices has one key, also when it is sent again
+- 8.4 Booking page with the countdown, by the service's clock. It never changes a status itself
+- 8.5 My bookings with the seven tabs, refreshed by `useLiveBookings`
+- 8.6 Cancel, after a question with garage, time and amount paid
+- 8.7 Owner's bookings: upcoming, active, past, for all garages or one
+
+**Checks** (local database, services in Docker, production build)
+- Passed: 40 parallel requests for 2 spaces through the gateway, two copies answering 38 and 37 writes: exactly 2 bookings
+- Passed: a test for every row of PRD 28.4, the same key twice, and one customer cannot see or cancel another's booking
+- Passed: with a limit of 20 seconds and no website open, the space was free 0.4 s after the deadline and the booking was expired after 7 s
+- Passed: at 390×844, book, countdown, cancel, and the space returns. All 8 booking tests in Chromium and WebKit
+- Passed: quick audit of the booking pages in Chromium and WebKit, and of the search pages in Chromium. Looked at by eye: 390, 320 and 1366 px, Chromium
+- Passed: all Go tests, `go vet`, `tsc`, `expo lint`, `expo install --check`, and the older browser tests in Chromium, search also in WebKit
+- First page: 482 KB of JavaScript with gzip (was 481, limit 550)
+- Not run: CI, `go test -race` (no C compiler here), the account, garage, navigation and overlay tests in WebKit, and a real phone
+
+**Different from the guide**
+- A vehicle must fit the garage. The database refuses another type (`PL009`), and the form asks for a vehicle
+- A key that is used again for another garage or time is refused, not answered with the old booking
+
+**For the next step**
+- The question before cancelling says nothing about refunds, because the rules are open. PRD 17.2 wants them there: `CancelButton.tsx`
+- `PayScreen.tsx` is a placeholder. The tick when a booking is confirmed belongs to Step 9
+- A closing sheet undoes a change to the address made at the same moment. Use `keepInAddress` in `lib/address.ts`
+- `make-accounts.mjs` puts bookings in every state into the local database, with the triggers off for that moment
+- With little free memory, browsers crash here ("Target crashed"). Run one browser at a time then
 
 ### Step 7: Map tested with the real Google (2026-12-31) - Partial
 

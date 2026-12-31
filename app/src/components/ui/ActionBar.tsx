@@ -7,7 +7,7 @@ import { BottomBar } from './BottomBar';
 import { Button } from './Button';
 import { Txt } from './Txt';
 
-type Props = { total: string; note?: string; label: string; href?: Href; onPress?: () => unknown; disabled?: boolean };
+type Props = { total: string; note?: string; label: string; href?: Href; onPress?: () => unknown; disabled?: boolean; loading?: boolean };
 
 /** The booking bar: the total on the left, one button on the right. */
 export function ActionBar(props: Props) {
@@ -21,7 +21,7 @@ export function ActionBar(props: Props) {
 }
 
 /** The same without the bar, for the footer of a sheet. */
-export function ActionRow({ total, note, label, href, onPress, disabled }: Props) {
+export function ActionRow({ total, note, label, href, onPress, disabled, loading }: Props) {
   return (
       <View style={styles.row}>
         <View style={styles.price}>
@@ -32,7 +32,7 @@ export function ActionRow({ total, note, label, href, onPress, disabled }: Props
             </Txt>
           )}
         </View>
-        <Button label={label} href={href} onPress={onPress} disabled={disabled} />
+        <Button label={label} href={href} onPress={onPress} disabled={disabled} loading={loading} />
       </View>
   );
 }

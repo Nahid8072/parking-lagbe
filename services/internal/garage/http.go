@@ -58,7 +58,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client, 
 		w.Write(body)
 	})
 	public.Get("/v1/garages/{id}", func(w http.ResponseWriter, r *http.Request) {
-		p, bad := readPeriod(r.URL.Query(), time.Now())
+		p, bad := platform.ReadPeriod(r.URL.Query(), time.Now())
 		if bad != nil {
 			bad.Write(w)
 			return

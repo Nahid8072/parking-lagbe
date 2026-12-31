@@ -1,0 +1,47 @@
+import { useState } from 'react';
+
+import { overlaysClosed } from '@/components/browser/overlays';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { errorText } from '@/lib/errors';
+import { formatBDT, formatDhaka } from '@/lib/format';
+import { toast } from '@/lib/toast';
+
+import { timesOf, useCancel, useRefreshBookings, type Booking } from './api';
+
+/** Asks first (PRD 17.2). Step 9 adds what the refund rules say about a paid booking. */
+export function CancelButton({ booking: b, full }: { booking: Booking; full?: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const cancel = useCancel(b.id);
+  const refresh = useRefreshBookings();
+
+  async function confirm() {
+    let failed: unknown;
+    try {
+      await cancel.mutateAsync();
+    } catch (e) {
+      failed = e;
+    }
+    setAsking(false);
+    await overlaysClosed();
+    if (failed) toast.error(errorText(failed));
+    else toast.success('Booking cancelled');
+    refresh(); // also after a refusal: then the booking is not what this page shows
+  }
+
+  return (
+    <>
+      <Button label="Cancel" aria={`Cancel the booking at ${b.garage_name}`} variant="plain" full={full} onPress={() => setAsking(true)} />
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title="Cancel this booking?"
+        message={`Are you sure you want to cancel this parking reservation?\n\n${b.garage_name}\n${formatDhaka(b.start_time, 'date')}, ${timesOf(b)}\n${b.payment_status === 'paid' ? `You paid ${formatBDT(b.total_price)}.` : 'You have not paid anything.'}`}
+        confirmLabel="Cancel booking"
+        cancelLabel="Keep booking"
+        onConfirm={confirm}
+        danger
+      />
+    </>
+  );
+}

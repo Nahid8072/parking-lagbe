@@ -10,9 +10,10 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Loading, Skeleton } from '@/components/ui/Skeleton';
 import { Txt } from '@/components/ui/Txt';
 import { errorText } from '@/lib/errors';
+import { randomId } from '@/lib/randomId';
 import { space } from '@/theme';
 
-import { newSession, placePosition, useMatches } from './api';
+import { placePosition, useMatches } from './api';
 import type { Place } from './choices';
 
 type Props = { open: boolean; onClose: () => void; onPlace: (place: Place) => void; onGarage: (id: string) => void; onNearMe: () => void };
@@ -21,7 +22,7 @@ type Props = { open: boolean; onClose: () => void; onPlace: (place: Place) => vo
 export function PlaceSheet({ open, onClose, onPlace, onGarage, onNearMe }: Props) {
   const [typed, setTyped] = useState('');
   const [text, setText] = useState('');
-  const [session] = useState(newSession);
+  const [session] = useState(randomId); // joins the typing and the choice of one person into one bill
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     const timer = setTimeout(() => setText(typed.trim().replace(/\s+/g, ' ')), 300);
