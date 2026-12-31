@@ -385,6 +385,18 @@ func TestPayAtGarage(t *testing.T) {
 		if _, d, text := garages("", "GET", "/v1/garages/"+p.id+"?"+period, ""); d["pay_online"] != false || d["pay_at_garage"] != true {
 			t.Error(text)
 		}
+		// The search shows every garage, and recommends only those that can be paid.
+		here := one[string](t, b.adm, `select 'lat='||latitude||'&lng='||longitude from garage.garages where id=$1::uuid`, p.id)
+		_, found, text := garages("", "GET", "/v1/garages/search?vehicle=car&radius=25000&"+here+"&"+period, "")
+		picks, _ := found["picks"].([]any)
+		if len(picks) == 0 {
+			t.Error("no recommendations:", text)
+		}
+		for _, pick := range picks {
+			if g := pick.(map[string]any)["garage"].(map[string]any); g["pay_at_garage"] != true {
+				t.Error("recommended, but nobody can pay it:", g["name"])
+			}
+		}
 		// Booking needs a key in the header, which this helper does not send, so ask the store itself.
 		s := &booking.Store{DB: open(t, "svc_booking"), Hold: 15 * time.Minute, OnlineOff: true}
 		u := user(t, b.adm, "user")

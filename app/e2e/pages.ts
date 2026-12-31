@@ -19,6 +19,8 @@ export const customer = 'e2e/.auth/customer.json';
 export const newCustomer = 'e2e/.auth/newCustomer.json';
 /** For tests that make bookings. Has one car. */
 export const testCustomer = 'e2e/.auth/testCustomer.json';
+/** For bookings that are paid at the garage. Has one car. */
+export const garagePayer = (browser: string) => `e2e/.auth/garagePayer-${browser}.json`;
 export const owner = 'e2e/.auth/owner.json';
 /** Owns the garages of the search tests, one of them with many bookings. */
 export const searchOwner = 'e2e/.auth/searchOwner.json';
@@ -61,6 +63,9 @@ export const pages: AuditPage[] = [
   { name: 'book-full', path: `/garages/${longName}/book?day=${fullDay}&from=10:30&to=11:30`, signedInAs: customer },
   { name: 'book-times', path: `/garages/${longName}/book?day=${fullDay}&from=09:00&to=10:00`, signedInAs: customer, tap: 'To: 10:00 AM' },
   { name: 'book-no-vehicle', path: `/garages/${longName}/book`, signedInAs: newCustomer },
+  { name: 'book-garage', path: `/garages/${garages['Ambarkhana Point Parking']}/book?day=${fullDay}&from=10:00&to=12:00&pay=garage`, signedInAs: garagePayer('chromium') },
+  { name: 'book-online-only', path: `/garages/${garages['Twin Garage East']}/book`, signedInAs: garagePayer('chromium') },
+  { name: 'garage-online-only', path: `/garages/${garages['Twin Garage East']}` },
   { name: 'book-gone', path: '/garages/00000000-0000-0000-0000-000000000000/book', signedInAs: customer },
   { name: 'owner-search', path: sylhet.replace('/map', '/garages'), signedInAs: owner },
   { name: 'bookings', path: '/bookings' },
@@ -78,6 +83,8 @@ export const pages: AuditPage[] = [
   { name: 'owner-garages-rated', path: '/owner/garages', signedInAs: searchOwner },
   { name: 'owner-reviews', path: '/owner/garages', signedInAs: searchOwner, tap: `View reviews of ${longNameText}` },
   { name: 'owner-bookings', path: '/owner/bookings', signedInAs: searchOwner },
+  { name: 'owner-bookings-active', path: '/owner/bookings?tab=active', signedInAs: searchOwner },
+  { name: 'owner-bookings-received', path: '/owner/bookings?tab=active', signedInAs: searchOwner, tap: `Payment received from Customer For Tests, booking ${bookings['garage-parked']?.slice(0, 8).toUpperCase()}` },
   { name: 'owner-bookings-garage', path: `/owner/bookings?tab=past&garage=${longName}`, signedInAs: searchOwner },
   { name: 'owner-bookings-none', path: '/owner/bookings', signedInAs: newOwner },
   { name: 'owner-earnings', path: '/owner/earnings', signedInAs: owner },
@@ -97,6 +104,7 @@ export const pages: AuditPage[] = [
   { name: 'customer-bookings-expired', path: '/bookings?tab=expired', signedInAs: customer },
   { name: 'customer-bookings-none', path: '/bookings', signedInAs: newCustomer },
   ...['pending', 'confirmed', 'active', 'completed', 'cancelled', 'expired'].map((state) => ({ name: `booking-${state}`, path: `/bookings/${bookings[state]}`, signedInAs: customer })),
+  ...['waiting', 'unrecorded', 'no-show', 'paid'].map((state) => ({ name: `booking-garage-${state}`, path: `/bookings/${bookings[`garage-${state}`]}`, signedInAs: customer })),
   { name: 'booking-reviewed', path: `/bookings/${bookings['old-0']}`, signedInAs: customer },
   { name: 'customer-bookings-completed', path: '/bookings?tab=completed', signedInAs: customer },
   { name: 'review-write', path: `/bookings/${bookings.completed}`, signedInAs: customer, tap: `Write review of ${longNameText}` },

@@ -120,7 +120,7 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, want
       bar={
         <ActionBar
           total={formatBDT(q.total_price)}
-          note={updating ? 'Updating…' : none ? 'Cannot be booked now' : why ? (q.is_open ? 'Full at this time' : 'Closed at this time') : vehicle ? `for ${hours(billed)}` : 'Add a vehicle first'}
+          note={updating ? 'Updating…' : none ? 'Cannot be booked now' : why ? (q.is_open ? 'Full at this time' : 'Closed at this time') : !vehicle ? 'Add a vehicle first' : pay === 'garage' ? 'Pay at the garage' : `for ${hours(billed)}`}
           label="Confirm booking"
           loading={updating}
           disabled={!!why || !!none || !vehicle}
