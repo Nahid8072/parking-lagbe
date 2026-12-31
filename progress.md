@@ -45,6 +45,7 @@ States: Not started, In progress, Partial, Done.
 | Email sending service | **Open. Needed before Step 14.** | |
 | Passwords | At least 8 characters | Default |
 | Dev database | `parking-dev`, `snhsuojdaajsexcahibh`, in Tokyo (`ap-northeast-1`) | User, 2026-12-31 |
+| Google Maps | A Maps Demo Key without billing for testing. Billing, restricted keys and daily quotas before real users (Step 14). | User, 2026-12-31 |
 | Website hosting | Vercel, deployed from `main` by its GitHub connection. This replaces the container in 14.2. The Go services still need a server. | User, 2026-12-29 |
 
 ## Waiting on the user
@@ -56,7 +57,8 @@ States: Not started, In progress, Partial, Done.
 - A logo, if there is one. Until then the simple "P" mark is used.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
-- For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
+- For Step 7, a Google Maps Demo Key, as `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` in `app/.env.local` and `GOOGLE_MAPS_SERVER_KEY` in `.env`. No map ID is needed: the code uses Google's `DEMO_MAP_ID` when it is empty.
+- Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
 - Vercel comes last, the user said on 2026-12-31. The Vercel items above can wait until then.
