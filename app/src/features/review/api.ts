@@ -1,0 +1,33 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+
+import type { Booking } from '@/features/booking/api';
+import { api } from '@/lib/api';
+
+export type Review = { id: string; first_name: string; rating: number; comment: string | null; created_at: string };
+type Part = { garage_name: string; avg_rating: number; review_count: number; reviews: Review[]; more: boolean };
+
+/** PRD 18.1. The service and the database decide again. */
+export const canReview = (b: Booking) => b.status === 'completed' && b.payment_status === 'paid' && b.review_rating === null;
+
+export const starNames = ['Bad', 'Poor', 'Okay', 'Very good', 'Excellent'] as const;
+
+/** Loaded only when somebody opens the reviews. Everybody can read them. */
+export const useReviews = (garage: string, open: boolean) =>
+  useInfiniteQuery({
+    queryKey: ['reviews', garage],
+    enabled: open,
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => api<Part>(`/v1/garages/${encodeURIComponent(garage)}/reviews?${new URLSearchParams({ after: pageParam })}`, { signal }),
+    getNextPageParam: (last) => (last.more ? last.reviews.at(-1)?.id : undefined),
+  });
+
+export const useSendReview = (booking: string) =>
+  useMutation({ mutationFn: (body: { rating: number; comment: string }) => api<void>(`/v1/bookings/${booking}/review`, { method: 'POST', body }) });
+
+/** After a review, the booking is reviewed and the garage has another rating. */
+export function useRefreshReviews() {
+  const cache = useQueryClient();
+  return () => {
+    for (const key of ['bookings', 'reviews', 'garage', 'search']) void cache.invalidateQueries({ queryKey: [key] });
+  };
+}

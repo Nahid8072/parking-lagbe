@@ -11,6 +11,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Tap } from '@/components/ui/Tap';
 import { Txt } from '@/components/ui/Txt';
 import { photoUrl } from '@/features/garage/photo';
+import { canReview } from '@/features/review/api';
+import { Stars } from '@/features/review/Stars';
+import { WriteReview } from '@/features/review/WriteReview';
 import { keepInAddress } from '@/lib/address';
 import { formatBDT, formatDhaka } from '@/lib/format';
 import { space } from '@/theme';
@@ -84,14 +87,16 @@ function BookingCard({ booking: b }: { booking: Booking }) {
         <Txt variant="cardTitle">{formatBDT(b.total_price)}</Txt>
       </View>
       <Txt variant="small" color={pending ? 'warningText' : 'neutralText'}>
-        {pending ? `${paymentText(b)}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : paymentText(b)}
+        {pending ? `${paymentText(b)}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : [paymentText(b), b.review_rating !== null ? 'Review submitted' : canReview(b) && 'Review pending'].filter(Boolean).join('. ')}
       </Txt>
+      {b.review_rating !== null && <Stars rating={b.review_rating} />}
       <View style={styles.buttons}>
         {pending ? (
           <Button label="Pay" aria={`Pay for the booking at ${b.garage_name}`} href={`${page}/pay` as Href} />
         ) : (
           <Button label="View details" aria={`View details of the booking at ${b.garage_name}`} variant="secondary" href={page} />
         )}
+        {canReview(b) && <WriteReview booking={b} />}
         {canCancel(b) && <CancelButton booking={b} />}
         {b.status === 'expired' && <Button label="Book again" aria={`Book again at ${b.garage_name}`} variant="plain" href={`/garages/${b.garage_id}` as Href} />}
       </View>
