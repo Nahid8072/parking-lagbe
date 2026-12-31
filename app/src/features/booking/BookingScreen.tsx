@@ -21,6 +21,7 @@ import { space } from '@/theme';
 import { canCancel, deadlineHere, paymentText, shortId, timesOf, useBooking, type Booking, type BookingStatus } from './api';
 import { CancelButton } from './CancelButton';
 import { Lines } from './Lines';
+import { payingOwner } from './payChoice';
 import { TimeLeft } from './TimeLeft';
 
 const back = '/bookings' as Href;
@@ -57,15 +58,27 @@ const titles: Record<BookingStatus, string> = {
   expired: 'Expired booking',
 };
 
-const next = (b: Booking): string =>
-  ({
+const titleOf = (b: Booking) => (b.no_show ? 'Your space was given back' : b.status === 'in_progress' && b.arrive_by ? 'Your space is waiting' : titles[b.status]);
+
+function next(b: Booking): string {
+  if (b.no_show) return 'The owner did not record that you came, so the space was given back. If you were there, ask the owner to press “Driver is here”.';
+  if (b.arrive_by) {
+    const pay = `Pay ${formatBDT(b.total_price)} to the owner with ${payingOwner}.`;
+    const until = formatDhaka(b.arrive_by, 'time');
+    return b.status === 'confirmed'
+      ? `Be there by ${until}, or the space is given to someone else. ${pay}`
+      : `Your space waits until ${until}. When you are there, ask the owner to press “Driver is here”. ${pay}`;
+  }
+  if (b.status === 'completed' && b.payment_method === 'garage' && b.payment_status === 'pending') return 'This booking is over. If you paid, ask the owner to record it. Then you can write a review.';
+  return {
     pending_payment: '',
     confirmed: `Be there from ${formatDhaka(b.start_time, 'time')} and tell the guard your booking ID.`,
     in_progress: `Your time ends at ${formatDhaka(b.end_time, 'time')}.`,
     completed: 'This booking is over. Thank you for parking with us.',
     cancelled: 'The space was given back. You can book again at any time.',
     expired: 'Payment deadline has passed, so the space was given back.',
-  })[b.status];
+  }[b.status];
+}
 
 function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }) {
   const pending = b.status === 'pending_payment';
@@ -73,7 +86,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
   const minutes = (Date.parse(b.end_time) - Date.parse(b.start_time)) / 60_000;
   const billed = Number(b.billable_hours);
   // Money that came too late, or that a person has to look at, is known only to payment-service.
-  const { data } = usePaymentsOf(b.id, b.payment_status === 'pending');
+  const { data } = usePaymentsOf(b.id, b.payment_method === 'online' && b.payment_status === 'pending');
   const payment = data?.payments.some((p) => p.refund === 'started')
     ? 'Refund on its way'
     : data?.payments.some((p) => p.refund === 'done')
@@ -83,7 +96,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
         : paymentText(b);
   return (
     <Page
-      title={titles[b.status]}
+      title={titleOf(b)}
       back={back}
       narrow
       bar={pending && <ActionBar total={formatBDT(b.total_price)} note={`Pay by ${formatDhaka(b.payment_deadline, 'time')}`} label="Pay now" href={`/bookings/${b.id}/pay` as Href} />}
@@ -127,6 +140,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
           ['Price per hour', formatBDT(b.hourly_rate)],
           ['Total', formatBDT(b.total_price)],
           ['Payment', payment],
+          ['Be there by', b.arrive_by && formatDhaka(b.arrive_by)],
           ['Pay by', pending ? formatDhaka(b.payment_deadline) : null],
         ]}
       />

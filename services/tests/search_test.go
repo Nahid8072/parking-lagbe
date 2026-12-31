@@ -313,7 +313,7 @@ func TestSearchAmongThousands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := open(t, "svc_garage").Query(ctx, "explain analyze "+string(q), f.lng, f.lat, 5000.0, at(10, 0), at(12, 0), "car", nil, []string{}, f.lng, f.lat)
+	rows, err := open(t, "svc_garage").Query(ctx, "explain analyze "+string(q), f.lng, f.lat, 5000.0, at(10, 0), at(12, 0), "car", nil, []string{}, f.lng, f.lat, true)
 	if err != nil {
 		t.Fatal(err)
 	}

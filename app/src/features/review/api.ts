@@ -7,7 +7,7 @@ export type Review = { id: string; first_name: string; rating: number; comment: 
 type Part = { garage_name: string; avg_rating: number; review_count: number; reviews: Review[]; more: boolean };
 
 /** PRD 18.1. The service and the database decide again. */
-export const canReview = (b: Booking) => b.status === 'completed' && b.payment_status === 'paid' && b.review_rating === null;
+export const canReview = (b: Booking) => b.status === 'completed' && (b.payment_status === 'paid' || b.payment_status === 'paid_at_garage') && b.review_rating === null;
 
 export const starNames = ['Bad', 'Poor', 'Okay', 'Very good', 'Excellent'] as const;
 

@@ -28,6 +28,10 @@ export type Found = {
   spaces_left: number;
   amenities: string[];
   image_path: string | null;
+  /** The owner takes payment on the spot. */
+  pay_at_garage: boolean;
+  /** Works on this website now. The same for every garage. */
+  pay_online: boolean;
 };
 export type Reason = 'best_match' | 'nearest' | 'cheapest' | 'best_rated';
 export type Results = { total: number; garages: Found[]; picks: { for: Reason[]; garage: Found }[] };

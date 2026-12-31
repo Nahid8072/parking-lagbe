@@ -18,7 +18,7 @@ States: Not started, In progress, Partial, Done.
 | 8 | Booking | Done | 2026-12-31 |
 | 9 | Payment | Partial | |
 | 10 | Reviews | Done | 2026-12-31 |
-| 10B | Pay at the garage | Not started | |
+| 10B | Pay at the garage | Done | 2026-12-31 |
 | 11 | Home, dashboards and notifications | Not started | |
 | 12 | Full mobile UI and speed audit | Not started | |
 | 13 | Full functional testing | Not started | |
@@ -41,6 +41,7 @@ States: Not started, In progress, Partial, Done.
 | Payment gateway | SSLCommerz | Default |
 | Pay at the garage | Added as Step 10B, before Step 11. The driver pays the owner directly by cash, bKash or Nagad. | User, 2026-12-31 |
 | Pay at the garage: rules | Off until the owner turns it on for a garage. One open booking for each driver. The space is freed 30 minutes after the start unless the owner recorded the driver or the money. Online payment only after 2 no-shows in 90 days. No commission. | Default |
+| Pay at the garage: owner's buttons | They work from 1 hour before the start until 24 hours after the end. Until then the owner can also correct a no-show, and it no longer counts. | Default |
 | Refund rules | All of the money goes back when a customer cancels before the start. A paid booking we cannot honour is always refunded in full. | User, 2026-12-31 |
 | Pilot payments | **Open. Needed before Step 14.** Test payments are recommended, so no real money moves. | |
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
@@ -62,9 +63,9 @@ States: Not started, In progress, Partial, Done.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - Before Step 15: say whether the website opens with payment at the garage only. The user has no trade license for now. Check with SSLCommerz whether a live account needs one. Step 15 still assumes live SSLCommerz keys.
-- Step 10B uses default rules (Decisions). Say so if one should be different.
+- Payment at the garage uses default rules (Decisions). Say so if one should be different.
 - To finish Step 9, at the latest before Step 13: put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env` (not into the chat), and say whether Claude Code may open a tunnel, so that SSLCommerz can reach this computer for the test.
-- `parking-dev` does not have the migrations `20261231000001_booking_views.sql`, `20261231000002_payments.sql` and `20261231000003_reviews.sql` yet. Say yes, and Claude Code pushes them.
+- `parking-dev` does not have the migrations `20261231000001_booking_views.sql`, `20261231000002_payments.sql`, `20261231000003_reviews.sql` and `20261231000004_pay_at_garage.sql` yet. Say yes, and Claude Code pushes them.
 - Step 8 uses the five defaults on rewards, billing, payment deadline, overnight parking and roles. Say so if one should be different.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
@@ -83,6 +84,10 @@ States: Not started, In progress, Partial, Done.
 - On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
 - Seen once in WebKit, while this computer was very slow: after "Clear all" in the filters, the list was right but the address kept the old filters. It then passed 5 times out of 5. Not proven: `overlaysClosed()` stops waiting after about a second, and a closing sheet then undoes the change. Look at it in Step 12.
+- Until Step 11 reminds the owner, an owner who presses no button within 30 minutes loses a space that may be in use. The owner can correct it, but only if the space was not booked again.
+- After the owner recorded the money, a driver can still cancel before the start. The website returns nothing then, and says so.
+- Without SSLCommerz keys, the search still lists garages that take only online payment. Their page says that they cannot be booked.
+- WebKit crashes on this computer when another browser test runs beside it. Run it alone, with `--workers=1`.
 - A review cannot be changed or deleted in the website. The PRD does not ask for it. An admin can delete one in the database, and the rating follows.
 - SSLCommerz takes ৳10 to ৳500,000. A booking outside that cannot be paid, and a garage may charge less than ৳10 an hour.
 - Built from SSLCommerz's own libraries and general knowledge, not yet seen from the sandbox: the answers to a refund and to a question about a refund, and whether it accepts "Not given" as the phone number of someone without one.
@@ -121,6 +126,35 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 10B: Pay at the garage (2026-12-31) - Done
+
+Steps 7 and 9 are still Partial. The user asked for Step 11 and then chose to build this one first.
+
+**Done**
+- 10B.1 Migration `20261231000004_pay_at_garage.sql`: the switch on a garage, the way to pay, arrival, no-show and who recorded the money. A check in the table makes `paid` impossible for these bookings. One open booking is a unique index, and the no-show limit is in `guard_booking`
+- 10B.2 `POST /v1/bookings` takes `payment_method` (left out means online). Paid at the garage is confirmed at once and never reaches payment-service
+- 10B.3 `POST /v1/owner/bookings/{id}/arrival` and `/garage-payment` (`services/internal/booking/garagepay.go`)
+- 10B.4 `Sweep` gives the space of a no-show free, and completes a booking whose driver came
+- 10B.5, 10B.6 The choice in the booking form, what a booking says, the owner's buttons and the switch under "Price and spaces"
+- 10B.7 `ONLINE_PAYMENT` in `compose.yaml` is on only when both SSLCommerz keys are set. The keys themselves stay with payment-service
+- 10B.8 A review also after `paid_at_garage`
+
+**Checks** (local database, services in Docker, production build)
+- Passed: every row of Verify, in `garagepay_test.go` and `garagepay.spec.ts`. All 34 Go tests, none skipped, and `go vet`
+- Passed: the six browser tests of this step in Chromium and WebKit, and in Chromium again with services that have no SSLCommerz keys
+- Passed: the older browser tests: 79 in Chromium, and booking, payment and review (33) in WebKit. Four of those failed at first, with a crash, while an audit ran beside them, and passed alone
+- Passed: quick audit of the new and changed pages in Chromium, and of the 12 new or most changed ones in WebKit. Looked at by eye: 390 and 320 px, Chromium
+- Passed: `tsc`, `expo lint`, `expo install --check`. First page 490 KB of JavaScript (limit 550)
+- Not run: a real phone, `go test -race` (no C compiler here), CI (not pushed), `supabase db reset` (it would delete the local data), the migration on `parking-dev`
+
+**Different from the guide**
+- The owner's buttons work from 1 hour before the start. The guide gave only an end
+- An owner can correct a no-show within the same 24 hours. If the space was booked again, only after the booked time is over
+- The search recommends only garages that can be paid
+
+**For the next step**
+- Step 11: remind the owner before `arrive_by`. Events now carry `payment_method` and `no_show`. Earnings must keep `paid` and `paid_at_garage` apart
 
 ### Step 10: Reviews (2026-12-31) - Done
 

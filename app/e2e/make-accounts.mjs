@@ -1,4 +1,4 @@
-// Makes three customers and four owners in the local Supabase, signs them in, and saves the
+// Makes five customers and four owners in the local Supabase, signs them in, and saves the
 // sign-ins in e2e/.auth/ for the screen checks. Safe to run again.
 //
 //   node e2e/make-accounts.mjs
@@ -18,6 +18,9 @@ const accounts = {
   customer: { email: 'customer@example.com', full_name: 'Mohammad Abdullah Al Mamun Chowdhury Rahman', phone: '+8801712345678', role: 'user' },
   newCustomer: { email: 'new-customer@example.com', full_name: 'Customer Without Anything', phone: '', role: 'user' },
   testCustomer: { email: 'test-customer@example.com', full_name: 'Customer For Tests', phone: '', role: 'user' },
+  // Only one booking at a time can wait for payment at a garage, so each browser has a driver of its own.
+  'garagePayer-chromium': { email: 'garage-payer-chromium@example.com', full_name: 'Karim Uddin', phone: '', role: 'user' },
+  'garagePayer-webkit': { email: 'garage-payer-webkit@example.com', full_name: 'Rahima Khatun', phone: '', role: 'user' },
   owner: { email: 'owner@example.com', full_name: 'Test Owner', phone: '', role: 'owner' },
   newOwner: { email: 'new-owner@example.com', full_name: 'Owner Without Garages', phone: '', role: 'owner' },
   searchOwner: { email: 'search-owner@example.com', full_name: 'Owner For Searches', phone: '', role: 'owner' },
@@ -71,7 +74,9 @@ async function signIn(name, { email, ...profile }) {
 
 const { call: customer, id: customerId } = await signIn('customer', accounts.customer);
 await signIn('newCustomer', accounts.newCustomer);
-const { call: testCustomer } = await signIn('testCustomer', accounts.testCustomer);
+const { call: testCustomer, id: testCustomerId } = await signIn('testCustomer', accounts.testCustomer);
+const payers = [];
+for (const name of ['garagePayer-chromium', 'garagePayer-webkit']) payers.push((await signIn(name, accounts[name])).call);
 const owner = await signIn('owner', accounts.owner);
 await signIn('newOwner', accounts.newOwner);
 await signIn('testOwner', accounts.testOwner);
@@ -84,8 +89,9 @@ vehicle ??= await customer('/v1/vehicles', {
   body: JSON.stringify({ vehicle_type: 'car', registration_number: 'CHATTOGRAM METRO-GHA 12-3456', brand: 'Mercedes-Benz', model: 'E 350 e Exclusive Estate', color: 'Selenite grey metallic' }),
 });
 const testCar = 'DHAKA METRO-GA 11-2233';
-if (!(await testCustomer('/v1/vehicles')).some((v) => v.registration_number === testCar)) {
-  await testCustomer('/v1/vehicles', { method: 'POST', body: JSON.stringify({ vehicle_type: 'car', registration_number: testCar, brand: 'Toyota', model: 'Axio', color: '' }) });
+for (const driver of [testCustomer, ...payers]) {
+  if ((await driver('/v1/vehicles')).some((v) => v.registration_number === testCar)) continue;
+  await driver('/v1/vehicles', { method: 'POST', body: JSON.stringify({ vehicle_type: 'car', registration_number: testCar, brand: 'Toyota', model: 'Axio', color: '' }) });
 }
 
 // Two garages: one with a photo and long texts, and one that is closed and has only what it needs.
@@ -126,12 +132,13 @@ const searched = {};
 for (const { full, ...g } of searchable) {
   const made = there.find((t) => t.name === g.name) ?? (await addGarage({ ...sylhet, ...g, landmark: full ? 'Next to the water tank' : undefined, description: full ? 'The entrance is narrow. Drive slowly.' : undefined, amenity_ids: allAmenities.slice(0, full ? 6 : 1).map((a) => a.id) }, searchOwner));
   searched[g.name] = made.id;
+  if (full || g.name === 'Ambarkhana Point Parking') await searchOwner.call(`/v1/owner/garages/${made.id}`, { method: 'PATCH', body: JSON.stringify({ pay_at_garage: true }) });
 }
 
 // A booking in every state, in the garage with the long name, and enough old ones to fill a page.
 // The rules of the database allow none of this at once, so they are off while these rows are made.
 const inGarage = searched[searchable.find((g) => g.full).name];
-const mine = `user_id = '${customerId}' and idempotency_key like 'audit-%'`;
+const mine = `user_id in ('${customerId}', '${testCustomerId}') and idempotency_key like 'audit-%'`;
 const at = (days, hour) => `((now() at time zone 'Asia/Dhaka')::date + ${days} + interval '${hour} hours') at time zone 'Asia/Dhaka'`;
 const row = (key, from, to, hours, state, paid) =>
   `('audit-${key}', ${from}, ${to}, ${hours}, '${state}', '${paid ? 'paid' : 'pending'}')`;
@@ -159,6 +166,19 @@ const made = execFileSync('docker', ['exec', '-i', 'supabase_db_parking-lagbe', 
     insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time, hourly_rate, billable_hours, total_price, status, payment_status, payment_deadline, idempotency_key)
     select '${customerId}', g.id, '${vehicle.id}', v.s, v.e, g.price_per_hour, v.h, g.price_per_hour * v.h, v.state, v.paid, v.s, v.key
     from garage.garages g, (values ${rows.join(',')}) v(key, s, e, h, state, paid) where g.id = '${inGarage}';
+    -- Paid at the garage. One that is still to be paid per person, so the one who is parked now is someone else.
+    insert into booking.bookings (user_id, garage_id, start_time, end_time, hourly_rate, billable_hours, total_price, status, payment_deadline, idempotency_key,
+                                  payment_method, payment_status, arrived_at, no_show_at, garage_paid_at, garage_paid_by)
+    select v.who::uuid, g.id, v.s, v.e, g.price_per_hour, 2, g.price_per_hour * 2, v.state, v.s, 'audit-garage-' || v.key, 'garage',
+           case when v.paid then 'paid_at_garage' else 'pending' end, case when v.arrived then v.s end, case when v.state = 'expired' then v.s end,
+           case when v.paid then v.s end, case when v.paid then g.owner_id end
+    from garage.garages g, (values
+      ('${customerId}', 'waiting', ${at(4, 10)}, ${at(4, 12)}, 'confirmed', false, false),
+      ('${testCustomerId}', 'parked', now() - interval '1 hour', now() + interval '20 hours', 'in_progress', true, false),
+      ('${customerId}', 'unrecorded', now() - interval '4 hours', now() - interval '2 hours', 'completed', true, false),
+      ('${customerId}', 'no-show', now() - interval '5 hours', now() - interval '3 hours', 'expired', false, false),
+      ('${customerId}', 'paid', now() - interval '7 hours', now() - interval '5 hours', 'completed', true, true)) v(who, key, s, e, state, arrived, paid)
+    where g.id = '${inGarage}';
     -- A payment in every state. Refunds are not marked as tests, so payment-service leaves them alone.
     create temp table pay on commit drop as
       select p.*, gen_random_uuid() as id, b.id as booking_id, b.total_price from booking.bookings b

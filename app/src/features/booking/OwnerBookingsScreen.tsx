@@ -14,6 +14,7 @@ import { space } from '@/theme';
 
 import { paymentText, shortId, timesOf, useOwnerBookings, type OwnerBooking, type OwnerList } from './api';
 import { BookingList } from './BookingList';
+import { OwnerButtons } from './OwnerButtons';
 import { TabRow } from './TabRow';
 
 const tabs: { value: OwnerList; label: string; empty: string }[] = [
@@ -49,7 +50,17 @@ export default function OwnerBookingsScreen() {
   );
 }
 
+/** The driver reads "Pay ৳90 at the garage", and the owner is the one who gets it. */
+const ownerPaymentText = (b: OwnerBooking) => (b.payment_method === 'garage' && b.payment_status === 'pending' && (b.status === 'confirmed' || b.status === 'in_progress') ? 'The driver pays you' : paymentText(b));
+
+function arrivalText(b: OwnerBooking) {
+  if (b.no_show) return 'You did not record that the driver came, so the space was given free.';
+  if (b.arrive_by) return `The space waits until ${formatDhaka(b.arrive_by, 'time')}. Press a button when the driver comes, or it is given free.`;
+  return b.arrived ? 'The driver came.' : undefined;
+}
+
 function OwnerCard({ booking: b }: { booking: OwnerBooking }) {
+  const arrival = arrivalText(b);
   return (
     <Card>
       <StatusBadge status={b.status} />
@@ -69,9 +80,11 @@ function OwnerCard({ booking: b }: { booking: OwnerBooking }) {
       <View style={styles.row}>
         <Txt variant="cardTitle">{formatBDT(b.total_price)}</Txt>
         <Txt variant="small" color="neutralText">
-          {paymentText(b)}
+          {ownerPaymentText(b)}
         </Txt>
       </View>
+      {arrival && <Txt variant="small">{arrival}</Txt>}
+      <OwnerButtons booking={b} />
     </Card>
   );
 }

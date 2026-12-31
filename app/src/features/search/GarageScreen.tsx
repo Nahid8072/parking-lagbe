@@ -6,11 +6,13 @@ import { Photo } from '@/components/browser/Photo';
 import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/Message';
+import { Notice } from '@/components/ui/Notice';
 import { Page } from '@/components/ui/Page';
 import { Loading, Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
 import { vehicleTypeLabel } from '@/features/account/api';
+import { cannotPay, canPay, payLabel } from '@/features/booking/payChoice';
 import { photoUrl } from '@/features/garage/photo';
 import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { metresBetween } from '@/lib/distance';
@@ -56,7 +58,7 @@ export default function GarageScreen() {
 }
 
 function Loaded({ garage: g, period, now }: { garage: Details; period: Period; now: number }) {
-  const why = useCannotBook({ closed: !g.is_open, full: !g.spaces_left });
+  const why = useCannotBook({ closed: !g.is_open, full: !g.spaces_left, unpayable: !canPay(g) });
   const [origin] = useState(lastOrigin.get);
   const address = [g.address, g.area, g.district, g.postal_code].filter(Boolean).join(', ');
   return (
@@ -77,6 +79,7 @@ function Loaded({ garage: g, period, now }: { garage: Details; period: Period; n
             <Txt variant="heading">{formatBDT(g.price_per_hour)} per hour</Txt>
             <StatusBadge status={!g.is_open ? 'closed' : g.spaces_left ? 'available' : 'full'} label={g.is_open ? spacesLabel(g.spaces_left) : 'Closed at this time'} />
           </View>
+          {!canPay(g) && <Notice tone="info">{cannotPay}</Notice>}
           <PeriodButton period={period} now={now} onChange={(p) => router.setParams(p)} />
           <Fact icon="clock">{formatHours(g.open_time, g.close_time)}</Fact>
           <Fact icon="map-pin">{address}</Fact>
@@ -84,6 +87,7 @@ function Loaded({ garage: g, period, now }: { garage: Details; period: Period; n
           {origin && <Fact icon="locate">{distanceLabel(metresBetween(origin.position, g), origin.name)}</Fact>}
           <Fact icon="star">{ratingLabel(g)}</Fact>
           <Fact icon="car">{`${g.total_spaces} ${g.total_spaces === 1 ? 'space' : 'spaces'} in all, for: ${vehicleTypeLabel(g.vehicle_type)}`}</Fact>
+          <Fact icon="wallet">{payLabel(g)}</Fact>
           <ReviewsButton garage={g} full />
           <Button
             label="Directions"

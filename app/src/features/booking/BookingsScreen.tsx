@@ -87,7 +87,7 @@ function BookingCard({ booking: b }: { booking: Booking }) {
         <Txt variant="cardTitle">{formatBDT(b.total_price)}</Txt>
       </View>
       <Txt variant="small" color={pending ? 'warningText' : 'neutralText'}>
-        {pending ? `${paymentText(b)}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : [paymentText(b), b.review_rating !== null ? 'Review submitted' : canReview(b) && 'Review pending'].filter(Boolean).join('. ')}
+        {pending ? `${paymentText(b)}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : [paymentText(b), b.arrive_by && `Be there by ${formatDhaka(b.arrive_by, 'time')}`, b.review_rating !== null ? 'Review submitted' : canReview(b) && 'Review pending'].filter(Boolean).join('. ')}
       </Txt>
       {b.review_rating !== null && <Stars rating={b.review_rating} />}
       <View style={styles.buttons}>

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState, ErrorState } from '@/components/ui/Message';
+import { Notice } from '@/components/ui/Notice';
 import { Page } from '@/components/ui/Page';
 import { Loading, Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -16,6 +17,7 @@ import { Txt } from '@/components/ui/Txt';
 import { vehicleTypeLabel } from '@/features/account/api';
 import { errorText } from '@/lib/errors';
 import { formatBDT, formatHours } from '@/lib/format';
+import { canPay, payLabel } from '@/features/booking/payChoice';
 import { ReviewsButton } from '@/features/review/ReviewsButton';
 import { toast } from '@/lib/toast';
 import { data as attributes } from '@/lib/web';
@@ -90,8 +92,10 @@ function GarageCard({ garage: g }: { garage: Garage }) {
       <View style={styles.facts}>
         <Fact icon="car">{`${g.spaces_left} of ${g.total_spaces} ${g.total_spaces === 1 ? 'space' : 'spaces'} free now, for: ${vehicleTypeLabel(g.vehicle_type)}`}</Fact>
         <Fact icon="clock">{formatHours(g.open_time, g.close_time)}</Fact>
+        <Fact icon="wallet">{payLabel(g)}</Fact>
         <Fact icon="star">{g.review_count ? `${Number(g.avg_rating).toFixed(1)} from ${g.review_count} ${g.review_count === 1 ? 'review' : 'reviews'}` : 'No reviews yet'}</Fact>
       </View>
+      {!canPay(g) && <Notice tone="info">Drivers cannot book this garage, because online payment is not available yet. Edit it and let them pay at the garage.</Notice>}
       <View style={styles.buttons}>
         <Button label="Edit" aria={`Edit ${g.name}`} variant="secondary" icon="pencil" href={`/owner/garages/${g.id}/edit` as Href} />
         <Button label="Bookings" aria={`Bookings of ${g.name}`} variant="secondary" icon="calendar" href={`/owner/bookings?garage=${g.id}` as Href} />

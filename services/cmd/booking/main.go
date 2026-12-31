@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -20,7 +21,10 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
-		store := &booking.Store{DB: s.DB, Hold: hold}
+		store := &booking.Store{DB: s.DB, Hold: hold, OnlineOff: os.Getenv("ONLINE_PAYMENT") == ""}
+		if store.OnlineOff {
+			slog.Warn("drivers can only pay at the garage", "missing_setting", "SSLCZ_STORE_ID or SSLCZ_STORE_PASSWORD")
+		}
 		s.Every(15*time.Second, "sweep", store.Sweep)
 		s.RelayOutbox("booking")
 		s.OnEvents(store.OnEvent)

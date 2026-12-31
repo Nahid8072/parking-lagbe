@@ -22,6 +22,9 @@ export async function call(as: string, path: string, init: { method?: string; bo
   return res.status === 204 ? undefined : res.json();
 }
 
+/** The ID of one of the accounts. */
+export const userOf = (as: string): string => JSON.parse(JSON.parse(readFileSync(as, 'utf8')).origins[0].localStorage[0].value).user.id;
+
 /** The photo only has to have a good name: these tests do not look at it. */
 export async function makeGarage(change = {}) {
   const { value } = JSON.parse(readFileSync(testOwner, 'utf8')).origins[0].localStorage[0];
