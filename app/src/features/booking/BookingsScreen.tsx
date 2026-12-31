@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/browser/Photo';
@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Tap } from '@/components/ui/Tap';
 import { Txt } from '@/components/ui/Txt';
 import { photoUrl } from '@/features/garage/photo';
+import { keepInAddress } from '@/lib/address';
 import { formatBDT, formatDhaka } from '@/lib/format';
 import { space } from '@/theme';
 
@@ -44,7 +45,7 @@ function Mine() {
   const query = useBookings(tab.status);
   return (
     <Page title="Bookings">
-      <TabRow label="Which bookings" tabs={tabs} value={tab.value} onChange={(value) => router.setParams({ tab: value })} />
+      <TabRow label="Which bookings" tabs={tabs} value={tab.value} onChange={(value) => keepInAddress({ tab: value })} />
       <BookingList
         query={query}
         photos

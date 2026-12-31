@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
 import { useGarages } from '@/features/garage/api';
+import { keepInAddress } from '@/lib/address';
 import { formatBDT, formatDhaka } from '@/lib/format';
 import { space } from '@/theme';
 
@@ -30,12 +31,12 @@ export default function OwnerBookingsScreen() {
   const query = useOwnerBookings(tab.value, garages ? garage : (params.garage ?? ''));
   return (
     <Page title="Bookings">
-      <TabRow label="Which bookings" tabs={tabs} value={tab.value} onChange={(value) => router.setParams({ tab: value })} />
+      <TabRow label="Which bookings" tabs={tabs} value={tab.value} onChange={(value) => keepInAddress({ tab: value })} />
       {!!garages && garages.length > 1 && (
         <Select
           label="Garage"
           value={garage}
-          onChange={(id) => router.setParams({ garage: id })}
+          onChange={(id) => keepInAddress({ garage: id })}
           options={[{ value: '', label: 'All garages' }, ...garages.map((g) => ({ value: g.id, label: g.name }))]}
         />
       )}

@@ -1,20 +1,18 @@
 // An owner's garages from start to end, against the local Supabase, its storage and the API.
 import type { BrowserType, FileChooser, Locator, Page } from '@playwright/test';
 
+import { call, makeGarage, newName } from './api';
 import { customer, testOwner } from './pages';
 import { expect, test } from './test';
 
 // Not imports, because this project has no types for Node.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const [{ readFileSync, statSync }, { Buffer }] = [require('fs'), require('buffer')];
+const [{ statSync }, { Buffer }] = [require('fs'), require('buffer')];
 
 test.describe.configure({ mode: 'parallel' });
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, storageState: testOwner, actionTimeout: 10_000 });
 
-const api = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 const photo = 'e2e/garage.jpg';
-let made = 0;
-const newName = () => `Garage ${Date.now()}-${process.pid}-${++made}`;
 
 // Earlier steps stay in the document, hidden.
 const button = (page: Page | Locator, name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
@@ -34,32 +32,6 @@ async function pick(page: Page, file: Parameters<FileChooser['setFiles']>[0], by
   const chooser = page.waitForEvent('filechooser');
   await button(page, by).click();
   await (await chooser).setFiles(file);
-}
-
-/** Calls the API as the owner of the tests, or as the customer. */
-async function call(as: string, path: string, init: { method?: string; body?: unknown; key?: string } = {}) {
-  const { value } = JSON.parse(readFileSync(as, 'utf8')).origins[0].localStorage[0];
-  const res = await fetch(api + path, {
-    method: init.method,
-    body: init.body ? JSON.stringify(init.body) : undefined,
-    headers: { Authorization: `Bearer ${JSON.parse(value).access_token}`, 'Content-Type': 'application/json', 'Idempotency-Key': init.key ?? '' },
-  });
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
-  return res.json();
-}
-
-/** The photo only has to have a good name: these tests do not look at it. */
-async function makeGarage(change = {}) {
-  const { value } = JSON.parse(readFileSync(testOwner, 'utf8')).origins[0].localStorage[0];
-  const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return call(testOwner, '/v1/owner/garages', {
-    method: 'POST',
-    body: {
-      name: newName(), address: '445, Matikata', district: 'Dhaka', division: 'Dhaka', area: 'Matikata', landmark: 'Local market', postal_code: '1206', latitude: 23.8203, longitude: 90.3925,
-      price_per_hour: '45.50', total_spaces: 2, vehicle_type: 'suv', open_time: '00:00', close_time: '24:00', description: 'Narrow gate',
-      image_path: `${JSON.parse(value).user.id}/${id}.jpg`, ...change,
-    },
-  });
 }
 
 /**

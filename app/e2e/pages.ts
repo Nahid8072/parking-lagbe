@@ -15,21 +15,30 @@ export type AuditPage = {
 
 // Made by make-accounts.mjs. Run it before the audit.
 export const customer = 'e2e/.auth/customer.json';
+/** Has no vehicles and no bookings. */
+export const newCustomer = 'e2e/.auth/newCustomer.json';
+/** For tests that make bookings. Has one car. */
+export const testCustomer = 'e2e/.auth/testCustomer.json';
 export const owner = 'e2e/.auth/owner.json';
+/** Owns the garages of the search tests, one of them with many bookings. */
+export const searchOwner = 'e2e/.auth/searchOwner.json';
 /** Has no garages. */
 export const newOwner = 'e2e/.auth/newOwner.json';
 /** For tests that add garages, so that they do not change what the audit sees. */
 export const testOwner = 'e2e/.auth/testOwner.json';
 const data = 'e2e/.auth/data.json';
 const none = 'run-make-accounts-first';
-const { vehicle, garage, searched } = existsSync(data) ? JSON.parse(readFileSync(data, 'utf8')) : { vehicle: none, garage: none, searched: {} };
+const { vehicle, garage, searched, bookings, fullDay } = existsSync(data)
+  ? JSON.parse(readFileSync(data, 'utf8'))
+  : { vehicle: none, garage: none, searched: {}, bookings: {}, fullDay: none };
 /** The garages of the search tests, by name. */
 export const garages: Record<string, string> = searched;
 /** Where they are. */
 export const sylhet = '/map?place=Ambarkhana&lat=24.90400&lng=91.87000';
 /** Close enough that the map shows them apart. */
 export const sylhetClose = `${sylhet}&radius=2000`;
-const longName = garages['Shahjalal Uposhahar Underground Parking Beside The Central Community Centre'];
+const longNameText = 'Shahjalal Uposhahar Underground Parking Beside The Central Community Centre';
+const longName = garages[longNameText];
 const formSteps = [1, 2, 3, 4, 5, 6];
 
 // Add every screen here in the step that builds it.
@@ -45,7 +54,11 @@ export const pages: AuditPage[] = [
   { name: 'search-location', path: sylhet, tap: 'Search near Ambarkhana. Change the place', then: 'Use my location' },
   { name: 'garage', path: `/garages/${longName}` },
   { name: 'garage-gone', path: '/garages/00000000-0000-0000-0000-000000000000' },
-  { name: 'garage-book', path: `/garages/${longName}/book`, signedInAs: customer },
+  { name: 'book', path: `/garages/${longName}/book`, signedInAs: customer },
+  { name: 'book-full', path: `/garages/${longName}/book?day=${fullDay}&from=10:30&to=11:30`, signedInAs: customer },
+  { name: 'book-times', path: `/garages/${longName}/book?day=${fullDay}&from=09:00&to=10:00`, signedInAs: customer, tap: 'To: 10:00 AM' },
+  { name: 'book-no-vehicle', path: `/garages/${longName}/book`, signedInAs: newCustomer },
+  { name: 'book-gone', path: '/garages/00000000-0000-0000-0000-000000000000/book', signedInAs: customer },
   { name: 'owner-search', path: sylhet.replace('/map', '/garages'), signedInAs: owner },
   { name: 'bookings', path: '/bookings' },
   { name: 'notifications', path: '/notifications' },
@@ -59,7 +72,9 @@ export const pages: AuditPage[] = [
   { name: 'garage-picker-placed', path: `/owner/garages/${garage}/edit?step=3`, signedInAs: owner, tap: 'Change the location' },
   { name: 'garage-districts', path: '/owner/garages/new?step=2', signedInAs: newOwner, tap: 'District: Choose' },
   { name: 'garage-missing', path: '/owner/garages/00000000-0000-0000-0000-000000000000/edit', signedInAs: owner },
-  { name: 'owner-bookings', path: '/owner/bookings', signedInAs: owner },
+  { name: 'owner-bookings', path: '/owner/bookings', signedInAs: searchOwner },
+  { name: 'owner-bookings-garage', path: `/owner/bookings?tab=past&garage=${longName}`, signedInAs: searchOwner },
+  { name: 'owner-bookings-none', path: '/owner/bookings', signedInAs: newOwner },
   { name: 'owner-earnings', path: '/owner/earnings', signedInAs: owner },
   { name: 'owner-profile', path: '/owner/profile', signedInAs: owner },
   { name: 'sign-in', path: '/sign-in' },
@@ -73,6 +88,13 @@ export const pages: AuditPage[] = [
   { name: 'terms', path: '/terms' },
   { name: 'privacy', path: '/privacy' },
   { name: 'customer-bookings', path: '/bookings', signedInAs: customer },
+  { name: 'customer-bookings-pending', path: '/bookings?tab=pending', signedInAs: customer },
+  { name: 'customer-bookings-expired', path: '/bookings?tab=expired', signedInAs: customer },
+  { name: 'customer-bookings-none', path: '/bookings', signedInAs: newCustomer },
+  ...['pending', 'confirmed', 'active', 'completed', 'cancelled', 'expired'].map((state) => ({ name: `booking-${state}`, path: `/bookings/${bookings[state]}`, signedInAs: customer })),
+  { name: 'booking-cancel', path: `/bookings/${bookings.confirmed}`, signedInAs: customer, tap: `Cancel the booking at ${longNameText}` },
+  { name: 'booking-pay', path: `/bookings/${bookings.pending}/pay`, signedInAs: customer },
+  { name: 'booking-missing', path: '/bookings/00000000-0000-0000-0000-000000000000', signedInAs: customer },
   { name: 'customer-notifications', path: '/notifications', signedInAs: customer },
   { name: 'customer-profile', path: '/profile', signedInAs: customer },
   { name: 'vehicles', path: '/vehicles', signedInAs: customer },

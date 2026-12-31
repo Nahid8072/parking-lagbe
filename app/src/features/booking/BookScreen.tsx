@@ -17,6 +17,7 @@ import { photoUrl } from '@/features/garage/photo';
 import { spacesLabel } from '@/features/search/GarageCard';
 import { hours, instant, isPast, readPeriod, type Period } from '@/features/search/period';
 import { PeriodFields } from '@/features/search/PeriodFields';
+import { keepInAddress } from '@/lib/address';
 import { ApiError, errorText } from '@/lib/errors';
 import { formatBDT, formatDhaka, formatHours } from '@/lib/format';
 import { randomId } from '@/lib/randomId';
@@ -132,13 +133,13 @@ function Form({ quote: q, updating, period, now, started, vehicles, wanted, back
         </View>
       </View>
       {started && <Notice tone="info">The time you chose has started. This is the next one.</Notice>}
-      <PeriodFields value={period} now={now} onChange={(p) => router.setParams(p)} limits={{ open: q.open_time, close: q.close_time, full: updating ? [] : q.full }} />
+      <PeriodFields value={period} now={now} onChange={keepInAddress} limits={{ open: q.open_time, close: q.close_time, full: updating ? [] : q.full }} />
       {why ? <Notice>{why}</Notice> : <StatusBadge status="available" label={spacesLabel(q.spaces_left)} />}
       {fitting.length > 0 ? (
         <Select
           label="Vehicle"
           value={vehicle.id}
-          onChange={(v) => router.setParams({ vehicle: v })}
+          onChange={(v) => keepInAddress({ vehicle: v })}
           options={vehicles.map((v) => {
             const fits = v.vehicle_type === q.vehicle_type;
             const name = [vehicleTypeLabel(v.vehicle_type), v.brand, v.model].filter(Boolean).join(' ');

@@ -1,5 +1,6 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { scrollRowToMe } from '@/components/browser/scroll';
 import { Chip } from '@/components/ui/Chip';
 import { data } from '@/lib/web';
 import { space } from '@/theme';
@@ -11,7 +12,9 @@ export function TabRow<T extends string>({ label, tabs, value, onChange }: Props
   return (
     <ScrollView {...data({ sideRow: '' })} horizontal showsHorizontalScrollIndicator={false} role="group" aria-label={label} contentContainerStyle={styles.row}>
       {tabs.map((t) => (
-        <Chip key={t.value} label={t.label} selected={t.value === value} onPress={() => onChange(t.value)} />
+        <View key={t.value} ref={t.value === value ? scrollRowToMe : undefined}>
+          <Chip label={t.label} selected={t.value === value} onPress={() => onChange(t.value)} />
+        </View>
       ))}
     </ScrollView>
   );

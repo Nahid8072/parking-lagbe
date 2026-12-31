@@ -1,11 +1,11 @@
-// Makes a customer and four owners in the local Supabase, signs them in, and saves the
+// Makes three customers and four owners in the local Supabase, signs them in, and saves the
 // sign-ins in e2e/.auth/ for the screen checks. Safe to run again.
 //
 //   node e2e/make-accounts.mjs
 //
 // It needs `npx supabase start` and the API at EXPO_PUBLIC_API_URL. A saved sign-in lasts an
 // hour, so run it before each audit. WEB_URL must be the address that the audit opens.
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,8 @@ import { createClient } from '@supabase/supabase-js';
 const password = 'local-test-only';
 const accounts = {
   customer: { email: 'customer@example.com', full_name: 'Mohammad Abdullah Al Mamun Chowdhury Rahman', phone: '+8801712345678', role: 'user' },
+  newCustomer: { email: 'new-customer@example.com', full_name: 'Customer Without Anything', phone: '', role: 'user' },
+  testCustomer: { email: 'test-customer@example.com', full_name: 'Customer For Tests', phone: '', role: 'user' },
   owner: { email: 'owner@example.com', full_name: 'Test Owner', phone: '', role: 'owner' },
   newOwner: { email: 'new-owner@example.com', full_name: 'Owner Without Garages', phone: '', role: 'owner' },
   searchOwner: { email: 'search-owner@example.com', full_name: 'Owner For Searches', phone: '', role: 'owner' },
@@ -67,7 +69,9 @@ async function signIn(name, { email, ...profile }) {
   return { call, client, id: session.user.id };
 }
 
-const { call: customer } = await signIn('customer', accounts.customer);
+const { call: customer, id: customerId } = await signIn('customer', accounts.customer);
+await signIn('newCustomer', accounts.newCustomer);
+const { call: testCustomer } = await signIn('testCustomer', accounts.testCustomer);
 const owner = await signIn('owner', accounts.owner);
 await signIn('newOwner', accounts.newOwner);
 await signIn('testOwner', accounts.testOwner);
@@ -79,6 +83,10 @@ vehicle ??= await customer('/v1/vehicles', {
   method: 'POST',
   body: JSON.stringify({ vehicle_type: 'car', registration_number: 'CHATTOGRAM METRO-GHA 12-3456', brand: 'Mercedes-Benz', model: 'E 350 e Exclusive Estate', color: 'Selenite grey metallic' }),
 });
+const testCar = 'DHAKA METRO-GA 11-2233';
+if (!(await testCustomer('/v1/vehicles')).some((v) => v.registration_number === testCar)) {
+  await testCustomer('/v1/vehicles', { method: 'POST', body: JSON.stringify({ vehicle_type: 'car', registration_number: testCar, brand: 'Toyota', model: 'Axio', color: '' }) });
+}
 
 // Two garages: one with a photo and long texts, and one that is closed and has only what it needs.
 async function addGarage(garage, by = owner) {
@@ -119,5 +127,38 @@ for (const { full, ...g } of searchable) {
   const made = there.find((t) => t.name === g.name) ?? (await addGarage({ ...sylhet, ...g, landmark: full ? 'Next to the water tank' : undefined, description: full ? 'The entrance is narrow. Drive slowly.' : undefined, amenity_ids: allAmenities.slice(0, full ? 6 : 1).map((a) => a.id) }, searchOwner));
   searched[g.name] = made.id;
 }
-writeFileSync(new URL('data.json', dir), JSON.stringify({ vehicle: vehicle.id, garage: garage.id, searched }));
+
+// A booking in every state, in the garage with the long name, and enough old ones to fill a page.
+// The rules of the database allow none of this at once, so they are off while these rows are made.
+const inGarage = searched[searchable.find((g) => g.full).name];
+const mine = `user_id = '${customerId}' and idempotency_key like 'audit-%'`;
+const at = (days, hour) => `((now() at time zone 'Asia/Dhaka')::date + ${days} + interval '${hour} hours') at time zone 'Asia/Dhaka'`;
+const row = (key, from, to, hours, state, paid) =>
+  `('audit-${key}', ${from}, ${to}, ${hours}, '${state}', '${paid ? 'paid' : 'pending'}')`;
+const rows = [
+  row('pending', at(1, 10), at(1, 12.5), 3, 'pending_payment', false),
+  row('confirmed', at(2, 14), at(2, 16), 2, 'confirmed', true),
+  row('active', `now() - interval '1 hour'`, `now() + interval '20 hours'`, 21, 'in_progress', true),
+  row('completed', at(-1, 9), at(-1, 10), 1, 'completed', true),
+  row('cancelled', at(-1, 11), at(-1, 12), 1, 'cancelled', false),
+  row('expired', at(-1, 13), at(-1, 14), 1, 'expired', false),
+  ...[1, 2, 3].map((n) => row(`full-${n}`, at(3, 10), at(3, 12), 2, 'confirmed', true)),
+  ...Array.from({ length: 25 }, (_, n) => row(`old-${n}`, at(-2 - n, 9), at(-2 - n, 11), 2, 'completed', true)),
+];
+const made = execFileSync('docker', ['exec', '-i', 'supabase_db_parking-lagbe', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'], {
+  input: `
+    begin;
+    alter table booking.bookings disable trigger user;
+    delete from booking.booking_status_history where booking_id in (select id from booking.bookings where ${mine});
+    delete from booking.bookings where ${mine};
+    insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time, hourly_rate, billable_hours, total_price, status, payment_status, payment_deadline, idempotency_key)
+    select '${customerId}', g.id, '${vehicle.id}', v.s, v.e, g.price_per_hour, v.h, g.price_per_hour * v.h, v.state, v.paid, v.s, v.key
+    from garage.garages g, (values ${rows.join(',')}) v(key, s, e, h, state, paid) where g.id = '${inGarage}';
+    alter table booking.bookings enable trigger user;
+    commit;
+    select substr(idempotency_key, 7) || ' ' || id from booking.bookings where ${mine};
+    select 'fullDay ' || ((now() at time zone 'Asia/Dhaka')::date + 3);`,
+}).toString();
+const { fullDay, ...bookings } = Object.fromEntries(made.trim().split(/\r?\n/).map((line) => line.split(' ')));
+writeFileSync(new URL('data.json', dir), JSON.stringify({ vehicle: vehicle.id, garage: garage.id, searched, bookings, fullDay }));
 console.log(`Saved the sign-ins of ${Object.values(accounts).map((a) => a.email).join(', ')} in e2e/.auth/`);

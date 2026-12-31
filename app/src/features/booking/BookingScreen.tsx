@@ -65,6 +65,7 @@ const next = (b: Booking): string =>
 
 function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }) {
   const pending = b.status === 'pending_payment';
+  const over = b.status === 'expired' || b.status === 'cancelled' || b.status === 'completed';
   const minutes = (Date.parse(b.end_time) - Date.parse(b.start_time)) / 60_000;
   const billed = Number(b.billable_hours);
   return (
@@ -84,13 +85,15 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
         </Txt>
         <Txt color="neutralText">{[b.garage_address, b.garage_area, b.garage_district].join(', ')}</Txt>
       </View>
-      <Button
-        label="Directions"
-        variant="secondary"
-        icon="navigation"
-        full
-        onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${b.latitude},${b.longitude}`)}
-      />
+      {!over && (
+        <Button
+          label="Directions"
+          variant="secondary"
+          icon="navigation"
+          full
+          onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${b.latitude},${b.longitude}`)}
+        />
+      )}
       <Lines
         lines={[
           ['Booking ID', shortId(b.id)],
@@ -104,7 +107,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
           ['Pay by', pending ? formatDhaka(b.payment_deadline) : null],
         ]}
       />
-      {(b.status === 'expired' || b.status === 'cancelled' || b.status === 'completed') && <Button label="Book again" full href={`/garages/${b.garage_id}` as Href} />}
+      {over && <Button label="Book again" full href={`/garages/${b.garage_id}` as Href} />}
       {canCancel(b) && <CancelButton booking={b} full />}
     </Page>
   );

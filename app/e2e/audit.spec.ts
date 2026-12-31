@@ -129,7 +129,7 @@ for (const p of pages) {
         await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
         if (p.tap) {
           await page.getByRole('button', { name: p.tap, exact: true }).click();
-          await expect(page.getByRole('dialog')).toBeVisible();
+          await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
           if (p.then) {
             const title = await page.getByRole('dialog').getAttribute('aria-labelledby');
             await page.getByRole('button', { name: p.then, exact: true }).click();

@@ -171,7 +171,7 @@ test('garages at one address come apart by tapping again', async ({ page }) => {
 });
 
 test('a full garage is red, says so in words, and cannot be booked', async ({ page }) => {
-  // Step 8 makes the bookings that fill a garage. Until then the answer of the API is changed here.
+  // The answer of the API is changed here, so that this garage stays free for the other tests.
   await page.route(/\/v1\/garages\//, async (route) => {
     const res = await route.fetch();
     const body = await res.json();
@@ -330,7 +330,7 @@ test.describe('signed in as a customer', () => {
   test('can go on to book', async ({ page }) => {
     await page.goto(`/garages/${garages[ambarkhana]}`);
     await page.getByRole('link', { name: 'Book now' }).click();
-    await expect(page.getByText('Booking is not ready yet')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Book parking' })).toBeVisible();
   });
 });
 
