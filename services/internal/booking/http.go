@@ -1,6 +1,7 @@
 package booking
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -19,6 +20,9 @@ var (
 	invalidInput = platform.Problem{Status: 422, Code: "invalid_input", Message: "Check the booking details"}
 	garageGone   = platform.Problem{Status: 409, Code: "garage_unavailable", Message: "This garage is not taking bookings"}
 	tooLate      = platform.Problem{Status: 409, Code: "not_cancellable", Message: "This booking can no longer be cancelled"}
+	onlineOff    = platform.Problem{Status: 409, Code: "online_payment_unavailable", Message: "Online payment is not available now"}
+	notNow       = platform.Problem{Status: 409, Code: "not_recordable", Message: "This cannot be recorded for this booking now"}
+	spaceGiven   = platform.Problem{Status: 409, Code: "space_given", Message: "The space was already given to another driver. You can record this when the booked time is over"}
 	keyReused    = platform.Problem{Status: 422, Code: "key_reused", Message: "Check the booking details and try again"}
 )
 
@@ -31,6 +35,10 @@ var problems = map[string]platform.Problem{
 	"PL007": {Status: 422, Code: "invalid_time", Message: "Start time must be in the future"},
 	"PL008": {Status: 403, Code: "forbidden", Message: "This vehicle is not on your account"},
 	"PL009": {Status: 422, Code: "wrong_vehicle", Message: "This garage is not for this kind of vehicle"},
+	"PL010": {Status: 409, Code: "garage_payment_unavailable", Message: "You cannot pay at this garage. Choose to pay online"},
+	"PL011": {Status: 409, Code: "no_shows", Message: "You missed 2 bookings, so you can only pay online for now"},
+	// The index one_unpaid_garage_booking. The other unique key is handled by Create.
+	"23505": {Status: 409, Code: "unpaid_booking", Message: "You already have a booking to pay at a garage. Pay online, or finish that one first"},
 	"23514": {Status: 422, Code: "invalid_time", Message: "End time must be after start time"},
 	"22P02": invalidInput,
 }
@@ -71,7 +79,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 				bad.Write(w)
 				return
 			}
-			q, err := s.Quote(r.Context(), r.URL.Query().Get("garage_id"), p)
+			q, err := s.Quote(r.Context(), auth.UserID(r), r.URL.Query().Get("garage_id"), p)
 			if errors.Is(err, ErrNotFound) || Code(err) == "22P02" { // the garage does not exist, or is not even an ID
 				garageGone.Write(w)
 				return
@@ -92,7 +100,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 			key := r.Header.Get("Idempotency-Key")
 			var n NewBooking
 			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
-			if err := dec.Decode(&n); err != nil || key == "" || len(key) > 100 {
+			if err := dec.Decode(&n); err != nil || key == "" || len(key) > 100 || !slices.Contains([]string{"", Online, AtGarage}, n.Method) {
 				invalidInput.Write(w)
 				return
 			}
@@ -104,6 +112,8 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 			switch {
 			case errors.Is(err, ErrNotFound): // the garage
 				garageGone.Write(w)
+			case errors.Is(err, ErrOnlineOff):
+				onlineOff.Write(w)
 			case errors.Is(err, ErrKeyReused):
 				keyReused.Write(w)
 			case err != nil:
@@ -124,6 +134,24 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 			}
 		})
 	})
+
+	// The two buttons of an owner whose driver pays at the garage.
+	press := r.With(authn, auth.RequireRole("owner"), platform.Limit(rdb, "booking:write", platform.WritesPerUser, auth.UserID))
+	for path, record := range map[string]func(context.Context, string, string) error{"arrival": s.RecordArrival, "garage-payment": s.RecordPayment} {
+		press.Post("/v1/owner/bookings/{id}/"+path, func(w http.ResponseWriter, r *http.Request) {
+			err := record(r.Context(), auth.UserID(r), chi.URLParam(r, "id"))
+			switch {
+			case errors.Is(err, ErrNotNow):
+				notNow.Write(w)
+			case Code(err) == "PL004":
+				spaceGiven.Write(w)
+			case err != nil:
+				platform.Fail(w, r, err, problemsOfOne)
+			default:
+				w.WriteHeader(http.StatusNoContent)
+			}
+		})
+	}
 
 	r.With(authn, auth.RequireRole("owner")).Get("/v1/owner/bookings", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

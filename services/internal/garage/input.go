@@ -26,6 +26,7 @@ type Change struct {
 	CloseTime    *string   `json:"close_time"`
 	Description  *string   `json:"description"`
 	IsActive     *bool     `json:"is_active"`
+	PayAtGarage  *bool     `json:"pay_at_garage"`
 	AmenityIDs   *[]string `json:"amenity_ids"`
 	ImagePath    *string   `json:"image_path"`
 }

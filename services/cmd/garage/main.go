@@ -17,6 +17,6 @@ func main() {
 		}
 		// Without the key everything works except the search for addresses.
 		google := garage.Google{Key: os.Getenv("GOOGLE_MAPS_SERVER_KEY")}
-		return garage.Routes(&garage.Store{DB: s.DB}, authn, s.Redis, google), nil
+		return garage.Routes(&garage.Store{DB: s.DB, OnlineOff: os.Getenv("ONLINE_PAYMENT") == ""}, authn, s.Redis, google), nil
 	})
 }

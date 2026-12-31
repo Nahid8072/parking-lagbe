@@ -53,6 +53,8 @@ services:
       <<: *env
       DATABASE_URL: ${GARAGE_DATABASE_URL}
       GOOGLE_MAPS_SERVER_KEY: ${GOOGLE_MAPS_SERVER_KEY:-}
+      # Not the keys themselves, only that both are there. Without them drivers pay at the garage.
+      ONLINE_PAYMENT: ${SSLCZ_STORE_ID:+${SSLCZ_STORE_PASSWORD:+on}}
     labels:
       - traefik.enable=true
       - traefik.http.routers.garage.rule=PathPrefix(`/v1/owner/garages`) || PathPrefix(`/v1/garages`) || PathPrefix(`/v1/places`) || Path(`/v1/amenities`)
@@ -72,6 +74,8 @@ services:
       <<: *env
       DATABASE_URL: ${BOOKING_DATABASE_URL}
       PAYMENT_HOLD: ${PAYMENT_HOLD:-15m}
+      # Not the keys themselves, only that both are there. Without them drivers pay at the garage.
+      ONLINE_PAYMENT: ${SSLCZ_STORE_ID:+${SSLCZ_STORE_PASSWORD:+on}}
     labels:
       - traefik.enable=true
       - traefik.http.routers.booking.rule=PathPrefix(`/v1/bookings`) || PathPrefix(`/v1/owner/bookings`)

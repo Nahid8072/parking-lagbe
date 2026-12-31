@@ -36,6 +36,8 @@ type Garage struct {
 	AmenityIDs   []string `json:"amenity_ids"`
 	ImagePath    *string  `json:"image_path"`
 	UpdatedAt    string   `json:"updated_at"`
+	PayAtGarage  bool     `json:"pay_at_garage"` // the driver may pay the owner on the spot
+	PayOnline    bool     `json:"pay_online"`    // the same for every garage. An owner without either gets no bookings
 }
 
 type Amenity struct {
@@ -43,7 +45,10 @@ type Amenity struct {
 	Name string `json:"name"`
 }
 
-type Store struct{ DB *pgxpool.Pool }
+type Store struct {
+	DB        *pgxpool.Pool
+	OnlineOff bool // SSLCommerz has no keys
+}
 
 const selectGarage = `
 	select g.id::text, g.name, g.address, g.division, g.district, g.area, g.landmark, g.postal_code,
@@ -53,7 +58,7 @@ const selectGarage = `
 	       g.is_active, g.is_suspended, g.avg_rating::text, g.review_count,
 	       array(select amenity_id::text from garage.garage_amenities where garage_id = g.id order by 1),
 	       (select storage_path from garage.garage_images where garage_id = g.id and is_primary),
-	       to_json(g.updated_at) #>> '{}'
+	       to_json(g.updated_at) #>> '{}', g.pay_at_garage, $3::boolean
 	from garage.garages g `
 
 func (s *Store) Amenities(ctx context.Context) ([]Amenity, error) {
@@ -65,7 +70,7 @@ func (s *Store) Amenities(ctx context.Context) ([]Amenity, error) {
 }
 
 func (s *Store) Mine(ctx context.Context, ownerID string) ([]Garage, error) {
-	rows, err := s.DB.Query(ctx, selectGarage+`where g.owner_id = $1::uuid order by g.created_at desc, g.id`, ownerID)
+	rows, err := s.DB.Query(ctx, selectGarage+`where g.owner_id = $1::uuid and $2::text = '' order by g.created_at desc, g.id`, ownerID, "", !s.OnlineOff)
 	if err != nil {
 		return nil, err
 	}
@@ -73,15 +78,15 @@ func (s *Store) Mine(ctx context.Context, ownerID string) ([]Garage, error) {
 }
 
 func (s *Store) One(ctx context.Context, ownerID, id string) (Garage, error) {
-	return one(ctx, s.DB, ownerID, id)
+	return s.one(ctx, s.DB, ownerID, id)
 }
 
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-func one(ctx context.Context, db querier, ownerID, id string) (Garage, error) {
-	return platform.Single[Garage](db.Query(ctx, selectGarage+`where g.id = $2::uuid and g.owner_id = $1::uuid`, ownerID, id))
+func (s *Store) one(ctx context.Context, db querier, ownerID, id string) (Garage, error) {
+	return platform.Single[Garage](db.Query(ctx, selectGarage+`where g.id = $2::uuid and g.owner_id = $1::uuid`, ownerID, id, !s.OnlineOff))
 }
 
 // Create also accepts the same garage twice. On a bad connection the owner may never see
@@ -108,7 +113,7 @@ func (s *Store) Create(ctx context.Context, ownerID string, c Change) (g Garage,
 		if err != nil {
 			return err
 		}
-		g, err = change(ctx, tx, ownerID, id, c)
+		g, err = s.change(ctx, tx, ownerID, id, c)
 		return err
 	})
 	return g, err
@@ -116,13 +121,13 @@ func (s *Store) Create(ctx context.Context, ownerID string, c Change) (g Garage,
 
 func (s *Store) Change(ctx context.Context, ownerID, id string, c Change) (g Garage, err error) {
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) (err error) {
-		g, err = change(ctx, tx, ownerID, id, c)
+		g, err = s.change(ctx, tx, ownerID, id, c)
 		return err
 	})
 	return g, err
 }
 
-func change(ctx context.Context, tx pgx.Tx, ownerID, id string, c Change) (none Garage, err error) {
+func (s *Store) change(ctx context.Context, tx pgx.Tx, ownerID, id string, c Change) (none Garage, err error) {
 	tag, err := tx.Exec(ctx, `
 		update garage.garages set
 			name           = coalesce($3::text, name),
@@ -140,10 +145,11 @@ func change(ctx context.Context, tx pgx.Tx, ownerID, id string, c Change) (none 
 			open_time      = coalesce($15::text::time, open_time),
 			close_time     = coalesce($16::text::time, close_time),
 			description    = case when $17::text is null then description else nullif($17::text, '') end,
-			is_active      = coalesce($18::boolean, is_active)
+			is_active      = coalesce($18::boolean, is_active),
+			pay_at_garage  = coalesce($19::boolean, pay_at_garage)
 		where id = $2::uuid and owner_id = $1::uuid`,
 		ownerID, id, c.Name, c.Address, c.Division, c.District, c.Area, c.Landmark, c.PostalCode, c.Latitude, c.Longitude,
-		c.PricePerHour, c.TotalSpaces, c.VehicleType, c.OpenTime, c.CloseTime, c.Description, c.IsActive)
+		c.PricePerHour, c.TotalSpaces, c.VehicleType, c.OpenTime, c.CloseTime, c.Description, c.IsActive, c.PayAtGarage)
 	if err != nil {
 		return none, err
 	}
@@ -173,5 +179,5 @@ func change(ctx context.Context, tx pgx.Tx, ownerID, id string, c Change) (none 
 			return none, err
 		}
 	}
-	return one(ctx, tx, ownerID, id)
+	return s.one(ctx, tx, ownerID, id)
 }

@@ -43,6 +43,8 @@ type Found struct {
 	SpacesLeft   int      `json:"spaces_left"` // all through the chosen period
 	Amenities    []string `json:"amenities"`
 	ImagePath    *string  `json:"image_path"`
+	PayAtGarage  bool     `json:"pay_at_garage"`
+	PayOnline    bool     `json:"pay_online"`
 }
 
 // Pick is a recommendation, with every reason that this garage wins.
@@ -183,7 +185,7 @@ func (s *Store) Search(ctx context.Context, q Search) (Results, error) {
 	if amenities == nil {
 		amenities = []string{}
 	}
-	rows, err := s.DB.Query(ctx, searchSQL, q.Lng, q.Lat, q.Radius, q.From, q.To, q.Vehicle, q.MaxPrice, amenities, q.NearLng, q.NearLat)
+	rows, err := s.DB.Query(ctx, searchSQL, q.Lng, q.Lat, q.Radius, q.From, q.To, q.Vehicle, q.MaxPrice, amenities, q.NearLng, q.NearLat, !s.OnlineOff)
 	if err != nil {
 		return Results{}, err
 	}
@@ -191,7 +193,8 @@ func (s *Store) Search(ctx context.Context, q Search) (Results, error) {
 	if err != nil {
 		return Results{}, err
 	}
-	free := slices.DeleteFunc(slices.Clone(found), func(g Found) bool { return g.SpacesLeft < 1 })
+	// What can be booked: it has a space, and there is a way to pay.
+	free := slices.DeleteFunc(slices.Clone(found), func(g Found) bool { return g.SpacesLeft < 1 || !g.PayOnline && !g.PayAtGarage })
 	if q.OnlyFree {
 		found = free
 	}
@@ -278,6 +281,8 @@ type Details struct {
 	ReviewCount  int      `json:"review_count"`
 	Amenities    []string `json:"amenities"`
 	ImagePath    *string  `json:"image_path"`
+	PayOnline    bool     `json:"pay_online"`
+	PayAtGarage  bool     `json:"pay_at_garage"`
 }
 
 func (s *Store) Details(ctx context.Context, id string, p platform.Period) (Details, error) {
@@ -290,6 +295,7 @@ func (s *Store) Details(ctx context.Context, id string, p platform.Period) (Deta
 		       g.vehicle_type, left(g.open_time::text, 5), left(g.close_time::text, 5), g.description, g.avg_rating::float8, g.review_count,
 		       array(select a.name from garage.garage_amenities x join garage.amenities a on a.id = x.amenity_id
 		             where x.garage_id = g.id and a.is_active order by a.name),
-		       (select storage_path from garage.garage_images where garage_id = g.id and is_primary)
-		from garage.garages g where g.id = $1::uuid and g.is_active and not g.is_suspended`, id, p.From, p.To))
+		       (select storage_path from garage.garage_images where garage_id = g.id and is_primary),
+		       $4::boolean, g.pay_at_garage
+		from garage.garages g where g.id = $1::uuid and g.is_active and not g.is_suspended`, id, p.From, p.To, !s.OnlineOff))
 }

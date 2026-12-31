@@ -17,6 +17,8 @@ import (
 type Store struct {
 	DB   *pgxpool.Pool
 	Hold time.Duration // how long an unpaid booking keeps its space
+	// OnlineOff is set when SSLCommerz has no keys. Then drivers can only pay at the garage.
+	OnlineOff bool
 }
 
 type NewBooking struct {
@@ -24,6 +26,7 @@ type NewBooking struct {
 	VehicleID *string   `json:"vehicle_id"`
 	Start     time.Time `json:"start_time"`
 	End       time.Time `json:"end_time"`
+	Method    string    `json:"payment_method"` // Online if it is left out
 }
 
 type Booking struct {
@@ -37,10 +40,11 @@ type Booking struct {
 	Status          string    `json:"status"`
 	PaymentStatus   string    `json:"payment_status"`
 	PaymentDeadline time.Time `json:"payment_deadline"`
+	PaymentMethod   string    `json:"payment_method"`
 }
 
 const columns = `id::text, garage_id::text, start_time, end_time, billable_hours::text,
-	total_price::text, currency, status, payment_status, payment_deadline`
+	total_price::text, currency, status, payment_status, payment_deadline, payment_method`
 
 var (
 	ErrNotFound = platform.ErrNotFound
@@ -54,21 +58,29 @@ var (
 // Create reserves a space. The database trigger does the locking and the capacity
 // check, so no code path can skip them. The price comes from the database, never
 // from the client. idemKey makes a retried tap return the first booking.
+// A booking that is paid at the garage has nothing to wait for, so it is confirmed at once.
 func (s *Store) Create(ctx context.Context, userID, idemKey string, n NewBooking) (Booking, error) {
+	if n.Method == "" {
+		n.Method = Online
+	}
 	if b, err := s.byKey(ctx, userID, idemKey); err == nil {
 		return b, n.sameAs(b)
 	}
+	if n.Method == Online && s.OnlineOff {
+		return Booking{}, ErrOnlineOff
+	}
 	rows, err := s.DB.Query(ctx, `
 		insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time,
-			hourly_rate, billable_hours, total_price, payment_deadline, idempotency_key)
+			hourly_rate, billable_hours, total_price, payment_deadline, idempotency_key, payment_method, status)
 		select $1::uuid, g.id, $3::uuid, $4::timestamptz, $5::timestamptz,
 			g.price_per_hour, h, g.price_per_hour * h,
-			least(now() + make_interval(secs => $6::float8), $4::timestamptz), $7::text
+			case when $8::text = 'garage' then $4::timestamptz else least(now() + make_interval(secs => $6::float8), $4::timestamptz) end,
+			$7::text, $8::text, case when $8::text = 'garage' then 'confirmed' else 'pending_payment' end
 		from booking.v_garage_terms g,
 			ceil(extract(epoch from ($5::timestamptz - $4::timestamptz)) / 3600) h
 		where g.id = $2::uuid
 		returning `+columns,
-		userID, n.GarageID, n.VehicleID, n.Start, n.End, s.Hold.Seconds(), idemKey)
+		userID, n.GarageID, n.VehicleID, n.Start, n.End, s.Hold.Seconds(), idemKey, n.Method)
 	if err == nil {
 		var b Booking
 		if b, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Booking]); err == nil {
@@ -87,7 +99,7 @@ func (s *Store) Create(ctx context.Context, userID, idemKey string, n NewBooking
 
 func (n NewBooking) sameAs(b Booking) error {
 	near := func(x, y time.Time) bool { return x.Sub(y).Abs() < time.Millisecond } // the database keeps microseconds
-	if !strings.EqualFold(n.GarageID, b.GarageID) || !near(n.Start, b.Start) || !near(n.End, b.End) {
+	if !strings.EqualFold(n.GarageID, b.GarageID) || !near(n.Start, b.Start) || !near(n.End, b.End) || n.Method != b.PaymentMethod {
 		return ErrKeyReused
 	}
 	return nil
@@ -135,8 +147,14 @@ func (s *Store) Sweep(ctx context.Context) error {
 		`update booking.bookings set status = 'expired', expired_at = now() where id in (
 			select id from booking.bookings where status = 'pending_payment' and payment_deadline <= now()
 			order by id limit 200 for update skip locked)`,
+		// Nobody came who wanted to pay at the garage. This also has to come before the next one.
+		`update booking.bookings set status = 'expired', expired_at = now(), no_show_at = now() where id in (
+			select id from booking.bookings where status in ('confirmed','in_progress') and payment_method = 'garage'
+			and payment_status = 'pending' and arrived_at is null and booking.arrive_by(start_time, end_time) <= now()
+			order by id limit 200 for update skip locked)`,
 		`update booking.bookings set status = 'completed', completed_at = now() where id in (
-			select id from booking.bookings where status in ('confirmed','in_progress') and payment_status = 'paid'
+			select id from booking.bookings where status in ('confirmed','in_progress')
+			and (payment_status in ('paid', 'paid_at_garage') or payment_method = 'garage' and arrived_at is not null)
 			and end_time <= now() order by id limit 200 for update skip locked)`,
 		`update booking.bookings set status = 'in_progress' where id in (
 			select id from booking.bookings where status = 'confirmed' and start_time <= now() and end_time > now()

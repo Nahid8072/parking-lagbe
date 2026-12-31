@@ -21,24 +21,27 @@ type Page[T any] struct {
 // Details is a booking as its customer sees it.
 type Details struct {
 	Booking
-	HourlyRate     string    `json:"hourly_rate"`
-	GarageName     string    `json:"garage_name"`
-	GarageAddress  string    `json:"garage_address"`
-	GarageArea     string    `json:"garage_area"`
-	GarageDistrict string    `json:"garage_district"`
-	Latitude       float64   `json:"latitude"`
-	Longitude      float64   `json:"longitude"`
-	ImagePath      *string   `json:"image_path"`
-	VehicleNumber  *string   `json:"vehicle_number"`
-	PaidPaymentID  *string   `json:"paid_payment_id"` // the payment that confirmed this booking
-	ReviewRating   *int      `json:"review_rating"`   // of this customer's own review, or null
-	ReviewComment  *string   `json:"review_comment"`
-	Now            time.Time `json:"now"` // to count down to the deadline, because a phone's clock can be wrong
+	HourlyRate     string     `json:"hourly_rate"`
+	GarageName     string     `json:"garage_name"`
+	GarageAddress  string     `json:"garage_address"`
+	GarageArea     string     `json:"garage_area"`
+	GarageDistrict string     `json:"garage_district"`
+	Latitude       float64    `json:"latitude"`
+	Longitude      float64    `json:"longitude"`
+	ImagePath      *string    `json:"image_path"`
+	VehicleNumber  *string    `json:"vehicle_number"`
+	PaidPaymentID  *string    `json:"paid_payment_id"` // the payment that confirmed this booking
+	ReviewRating   *int       `json:"review_rating"`   // of this customer's own review, or null
+	ReviewComment  *string    `json:"review_comment"`
+	Arrived        bool       `json:"arrived"`   // the owner said that the driver is here
+	NoShow         bool       `json:"no_show"`   // nobody came, so the space was given free
+	ArriveBy       *time.Time `json:"arrive_by"` // the space waits until then for a driver who pays at the garage
+	Now            time.Time  `json:"now"`       // to count down to the deadline, because a phone's clock can be wrong
 }
 
 const selectDetails = `select ` + columns + `, hourly_rate::text, garage_name, garage_address, garage_area,
 	garage_district, latitude, longitude, image_path, vehicle_number, paid_payment_id::text,
-	review_rating, review_comment, now() from booking.v_booking `
+	review_rating, review_comment, arrived, no_show, arrive_by, now() from booking.v_booking `
 
 // Mine lists the caller's bookings, the latest start first. An empty status means all of
 // them. after is the last booking of the page before, or empty.
@@ -57,16 +60,23 @@ func (s *Store) One(ctx context.Context, userID, id string) (Details, error) {
 // OwnerBooking is what the owner of the garage sees. Of the customer that is a name and the
 // number of the vehicle, which the guard at the gate needs, and nothing else.
 type OwnerBooking struct {
-	ID            string    `json:"id"`
-	GarageID      string    `json:"garage_id"`
-	GarageName    string    `json:"garage_name"`
-	CustomerName  string    `json:"customer_name"`
-	VehicleNumber *string   `json:"vehicle_number"`
-	Start         time.Time `json:"start_time"`
-	End           time.Time `json:"end_time"`
-	TotalPrice    string    `json:"total_price"`
-	Status        string    `json:"status"`
-	PaymentStatus string    `json:"payment_status"`
+	ID            string     `json:"id"`
+	GarageID      string     `json:"garage_id"`
+	GarageName    string     `json:"garage_name"`
+	CustomerName  string     `json:"customer_name"`
+	VehicleNumber *string    `json:"vehicle_number"`
+	Start         time.Time  `json:"start_time"`
+	End           time.Time  `json:"end_time"`
+	TotalPrice    string     `json:"total_price"`
+	Status        string     `json:"status"`
+	PaymentStatus string     `json:"payment_status"`
+	PaymentMethod string     `json:"payment_method"`
+	Arrived       bool       `json:"arrived"`
+	NoShow        bool       `json:"no_show"`
+	ArriveBy      *time.Time `json:"arrive_by"`
+	// What the owner can press now.
+	CanRecordArrival bool `json:"can_record_arrival"`
+	CanRecordPayment bool `json:"can_record_payment"`
 }
 
 // The three lists of an owner: what comes next is first, and of the past what was last.
@@ -84,7 +94,7 @@ func (s *Store) ForOwner(ctx context.Context, ownerID, list, garageID, after str
 	l := ownerLists[list]
 	return page[OwnerBooking](s.DB.Query(ctx, `
 		select id::text, garage_id::text, garage_name, customer_name, vehicle_number, start_time, end_time,
-		       total_price::text, status, payment_status
+		       total_price::text, status, payment_status, payment_method, arrived, no_show, arrive_by, can_record_arrival, can_record_payment
 		from booking.v_booking
 		where owner_id = $1::uuid and status = any($2::text[])
 		  and ($3::text = '' or garage_id = nullif($3::text, '')::uuid)
@@ -121,10 +131,15 @@ type Quote struct {
 	IsOpen        bool    `json:"is_open"`     // all through the period
 	HoldMinutes   int     `json:"hold_minutes"`
 	// The half hours of that day without a free space, such as 14:30.
-	Full []string `json:"full"`
+	Full        []string  `json:"full"`
+	ArriveBy    time.Time `json:"arrive_by"` // so long a space waits for a driver who pays at the garage
+	PayOnline   bool      `json:"pay_online"`
+	PayAtGarage bool      `json:"pay_at_garage"` // the garage allows it
+	// Why this customer cannot pay at the garage now: "", "unpaid_booking" or "no_shows".
+	GarageRefusal string `json:"garage_refusal"`
 }
 
-func (s *Store) Quote(ctx context.Context, garageID string, p platform.Period) (Quote, error) {
+func (s *Store) Quote(ctx context.Context, userID, garageID string, p platform.Period) (Quote, error) {
 	return platform.Single[Quote](s.DB.Query(ctx, `
 		select g.id::text, g.name, g.address, g.area, g.district, g.image_path, g.vehicle_type,
 		       left(g.open_time::text, 5), left(g.close_time::text, 5), g.price_per_hour::text, h::text, (g.price_per_hour * h)::text, 'BDT',
@@ -132,9 +147,14 @@ func (s *Store) Quote(ctx context.Context, garageID string, p platform.Period) (
 		       $2::timestamptz at time zone 'Asia/Dhaka' >= day + g.open_time and $3::timestamptz at time zone 'Asia/Dhaka' <= day + g.close_time,
 		       $4::int,
 		       array(select to_char(t, 'HH24:MI') from generate_series(day::timestamp, day + interval '23 hours 30 minutes', interval '30 minutes') t
-		             where booking.peak_usage(g.id, t at time zone 'Asia/Dhaka', (t + interval '30 minutes') at time zone 'Asia/Dhaka') >= g.total_spaces order by t)
+		             where booking.peak_usage(g.id, t at time zone 'Asia/Dhaka', (t + interval '30 minutes') at time zone 'Asia/Dhaka') >= g.total_spaces order by t),
+		       booking.arrive_by($2::timestamptz, $3::timestamptz),
+		       $5::boolean, g.pay_at_garage,
+		       case when booking.too_many_no_shows($6::uuid) then 'no_shows'
+		            when exists (select 1 from booking.bookings where user_id = $6::uuid and payment_method = 'garage'
+		                         and payment_status = 'pending' and status in ('confirmed', 'in_progress')) then 'unpaid_booking' else '' end
 		from booking.v_garage g,
 			ceil(extract(epoch from ($3::timestamptz - $2::timestamptz)) / 3600) h,
 			lateral (select ($2::timestamptz at time zone 'Asia/Dhaka')::date as day) d
-		where g.id = $1::uuid and g.takes_bookings`, garageID, p.From, p.To, int(s.Hold.Minutes())))
+		where g.id = $1::uuid and g.takes_bookings`, garageID, p.From, p.To, int(s.Hold.Minutes()), !s.OnlineOff, userID))
 }
