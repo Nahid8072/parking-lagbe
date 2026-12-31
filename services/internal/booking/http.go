@@ -72,7 +72,7 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client) 
 				return
 			}
 			q, err := s.Quote(r.Context(), r.URL.Query().Get("garage_id"), p)
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, ErrNotFound) || Code(err) == "22P02" { // the garage does not exist, or is not even an ID
 				garageGone.Write(w)
 				return
 			}

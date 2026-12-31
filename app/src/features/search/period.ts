@@ -26,11 +26,20 @@ export function nextStart(now: number, later = 0): { day: string; from: string }
   return { day: dayOf(at), from: new Date(at + offset).toISOString().slice(11, 16) };
 }
 
-/** Cut at midnight, because a booking stays within one day. */
-export const lasting = (start: { day: string; from: string }, minutes: number): Period => ({
+/** Cut at midnight, because a booking stays within one day, or when the garage closes. */
+export const lasting = (start: { day: string; from: string }, minutes: number, close = '24:00'): Period => ({
   ...start,
-  to: toClock(Math.min(toMinutes(start.from) + minutes, dayLength)),
+  to: toClock(Math.min(toMinutes(start.from) + minutes, start.from < close ? toMinutes(close) : dayLength)),
 });
+
+/** What one garage allows on the chosen day. `full` holds the half hours without a free space, such as 14:30. */
+export type Limits = { open: string; close: string; full: string[] };
+
+/** Why nobody can park there between these two times, or nothing. */
+export function blocked(from: string, to: string, { open, close, full }: Limits): 'Closed' | 'Full' | undefined {
+  if (from < open || to > close) return 'Closed';
+  if (full.some((half) => half < to && toClock(toMinutes(half) + step) > from)) return 'Full';
+}
 
 export const defaultPeriod = (now: number) => lasting(nextStart(now), 60);
 
@@ -62,4 +71,5 @@ export const days = (now: number) => Array.from({ length: daysAhead + 1 }, (_, i
 
 /** What is paid for: started hours count as full ones. */
 export const billedHours = (p: Period) => Math.ceil((toMinutes(p.to) - toMinutes(p.from)) / 60);
-export const hoursLabel = (p: Period) => `${billedHours(p)} ${billedHours(p) === 1 ? 'hour' : 'hours'}`;
+export const hours = (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`;
+export const hoursLabel = (p: Period) => hours(billedHours(p));

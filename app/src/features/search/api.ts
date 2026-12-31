@@ -101,9 +101,3 @@ export const useMatches = (text: string, session: string, open: boolean) =>
   });
 
 export const placePosition = (id: string, session: string) => api<Position>(`/v1/places/${encodeURIComponent(id)}?session=${session}`);
-
-/** Joins the typing and the choice of one person into one bill. */
-export function newSession(): string {
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  return hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5');
-}
