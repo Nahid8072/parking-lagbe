@@ -176,6 +176,7 @@ function fakeGoogle() {
     }
     place() {
       const map = this.#map;
+      this.style.display = this.#position ? '' : 'none'; // it has no place on the map yet
       if (!map || !this.#position) return;
       const left = x(this.#position.lng, map.zoom) - x(map.center.lng, map.zoom) + map.div.offsetWidth / 2;
       const top = y(this.#position.lat, map.zoom) - y(map.center.lat, map.zoom) + map.div.offsetHeight / 2;

@@ -1,3 +1,4 @@
+import { expect, type Locator, type Page } from '@playwright/test';
 // What the tests need besides the page itself: the API, and the local database.
 import { testOwner } from './pages';
 
@@ -37,3 +38,13 @@ export async function makeGarage(change = {}) {
 
 /** For what only time can do, such as a deadline that comes closer. Always the database on this computer. */
 export const sql = (text: string) => execFileSync('docker', ['exec', 'supabase_db_parking-lagbe', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAtc', text]).toString().trim();
+
+/** Finds a card in a list with pages. Earlier runs leave so many that a new one may be on a later page. */
+export async function findCard(page: Page, card: Locator) {
+  const more = page.getByRole('button', { name: 'Show more' });
+  await expect(async () => {
+    if (await card.count()) return;
+    if (await more.isVisible()) await more.click();
+    await expect(card).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+}

@@ -131,9 +131,10 @@ for (const p of pages) {
           await page.getByRole('button', { name: p.tap, exact: true }).click();
           await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
           if (p.then) {
-            const title = await page.getByRole('dialog').getAttribute('aria-labelledby');
+            const top = page.getByRole('dialog').last(); // it takes the place of the first, or lies over it
+            const title = await top.getAttribute('aria-labelledby');
             await page.getByRole('button', { name: p.then, exact: true }).click();
-            await expect.poll(() => page.getByRole('dialog').getAttribute('aria-labelledby')).not.toBe(title);
+            await expect.poll(() => top.getAttribute('aria-labelledby')).not.toBe(title);
           }
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
         }

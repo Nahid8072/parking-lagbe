@@ -1,7 +1,7 @@
 // Booking from start to end, against the local API with its sweep, and Supabase realtime.
 import type { Page } from '@playwright/test';
 
-import { call, makeGarage, sql } from './api';
+import { call, findCard, makeGarage, sql } from './api';
 import { customer, testCustomer, testOwner } from './pages';
 import { expect, test } from './test';
 
@@ -185,7 +185,7 @@ test('my bookings: the tabs, and who may see what', async ({ page }) => {
   await closed(page);
   await button(page, 'Cancelled').click();
   await expect.poll(() => params(page)).toEqual({ tab: 'cancelled' });
-  await expect(card).toHaveCount(1);
+  await findCard(page, card);
   await card.getByRole('link', { name: `View details of the booking at ${g.name}` }).click();
   await title(page, 'Cancelled booking');
   await page.goBack();

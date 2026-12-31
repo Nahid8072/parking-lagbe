@@ -154,6 +154,7 @@ const made = execFileSync('docker', ['exec', '-i', 'supabase_db_parking-lagbe', 
     delete from payment.payment_events where payment_id in (select id from old);
     delete from payment.refunds where payment_id in (select id from old);
     delete from payment.payments where id in (select id from old);
+    delete from garage.reviews where booking_id in (select id from booking.bookings where ${mine});
     delete from booking.bookings where ${mine};
     insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time, hourly_rate, billable_hours, total_price, status, payment_status, payment_deadline, idempotency_key)
     select '${customerId}', g.id, '${vehicle.id}', v.s, v.e, g.price_per_hour, v.h, g.price_per_hour * v.h, v.state, v.paid, v.s, v.key
@@ -169,6 +170,10 @@ const made = execFileSync('docker', ['exec', '-i', 'supabase_db_parking-lagbe', 
     insert into payment.refunds (payment_id, amount, reason, status) select id, total_price, 'audit', refund from pay where refund is not null;
     update booking.bookings b set paid_payment_id = pay.id from pay where b.id = pay.booking_id and pay.name = 'booked';
     alter table booking.bookings enable trigger user;
+    -- The old bookings are reviewed, and the newest completed one is not.
+    insert into garage.reviews (booking_id, garage_id, user_id, rating, comment, created_at)
+      select id, garage_id, user_id, 5 - n % 4, case when n = 0 then 'The guard showed me my space at once.\n\nThe entrance is narrow for a big car, and the ramp is dark in the evening. Everything else was good: clean, safe, and close to the northern gate of the community centre.' when n % 3 = 0 then 'Good' end, end_time + interval '1 hour'
+      from (select *, substr(idempotency_key, 11)::int as n from booking.bookings where user_id = '${customerId}' and idempotency_key like 'audit-old-%') b;
     create temp table made as select 'payment-' || name as name, id from pay;
     commit;
     select name || ' ' || id from made;
