@@ -9,7 +9,7 @@ States: Not started, In progress, Partial, Done.
 | Step | Name | State | Finished |
 | --- | --- | --- | --- |
 | 1 | Project setup | Done | 2026-12-29 |
-| 2 | Database | Partial | |
+| 2 | Database | Done | 2026-12-31 |
 | 3 | Go services, Redis and gateway | Done | 2026-12-29 |
 | 4 | Website foundation and design system | Done | 2026-12-29 |
 | 5 | Sign-in, roles and profile | Done | 2026-12-29 |
@@ -58,7 +58,8 @@ States: Not started, In progress, Partial, Done.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
-- For task 2.5, in the dashboard of `parking-dev` (`snhsuojdaajsexcahibh`): turn on the token hook `account.access_token_hook` under Authentication → Hooks, and set a long random password for each of the five `svc_` logins in the SQL editor.
+- Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
+- Vercel comes last, the user said on 2026-12-31. The Vercel items above can wait until then.
 
 ## Known problems
 
@@ -105,6 +106,24 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 2: Database, sign-up tested online (2026-12-31) - Done
+
+**Done**
+- 2.5 The user turned on the token hook in `parking-dev`
+
+**Checks** (online, with two temporary accounts, deleted afterwards)
+- Passed: an account that asks for `admin` becomes a `user`, and one that asks for `owner` becomes an `owner`
+- Passed: new tokens contain `user_role`, are signed with ES256, and the Go middleware accepts them
+- Passed: signed in, the REST API still cannot read `profiles`, `garages`, `bookings` or `payments`
+- Not run: registering through the website with a real confirmation email. The accounts were made through the admin interface, which sends none.
+- Not run: the Go services with their `svc_` logins against this project
+
+**Different from the guide**
+- Nothing new
+
+**For the next step**
+- To delete an account, delete its `account.profiles` row before its `auth.users` row
 
 ### Step 2: Database, `parking-dev` moved to Asia (2026-12-31) - Partial
 
