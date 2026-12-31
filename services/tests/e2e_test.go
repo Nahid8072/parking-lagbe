@@ -201,8 +201,12 @@ func TestAll(t *testing.T) {
 	})
 	t.Run("pay, relay, confirm, late, refund, complete, review", func(t *testing.T) {
 		rdb := testRedis()
-		rdb.FlushDB(ctx)
 		pay := open(t, "svc_payment")
+		// Events that other tests left behind would be counted below.
+		if _, e := pay.Exec(ctx, `update payment.outbox set published_at = now() where published_at is null`); e != nil {
+			t.Fatal(e)
+		}
+		rdb.FlushDB(ctx)
 		g := mkgarage(t, adm, 1)
 		b, _ := mk(g, "a", at(10, 0), at(11, 0))
 		newPay := func(id string) string {
