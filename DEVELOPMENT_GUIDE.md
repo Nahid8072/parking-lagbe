@@ -1,6 +1,6 @@
 # Parking Lagbe: Web Development Guide for Claude Code
 
-Fifteen steps from an empty repository to a public website, tested by real users in their phone browsers. Android and iOS apps come after that, from the same code: see `docs/NATIVE_APPS_LATER.md`.
+Sixteen steps (1 to 15, and 10B) from an empty repository to a public website, tested by real users in their phone browsers. Android and iOS apps come after that, from the same code: see `docs/NATIVE_APPS_LATER.md`.
 
 Each step is written as instructions for Claude Code.
 
@@ -423,6 +423,48 @@ The database calculates averages and counts. Do not calculate them in Go or the 
 
 ---
 
+## Step 10B: Pay at the garage
+
+**Goal:** a driver can book now and pay the owner directly at the garage, and the website can run without SSLCommerz.
+
+**Read:** `supabase/migrations/20261229000004_booking.sql`, the reviews part of `*_reviews_payments.sql`, `20261231000002_payments.sql`, `Sweep` and `OnEvent` in `services/internal/booking/store.go`, and PRD 15 and 16.
+
+**Needs from the user:** nothing. The rules below are defaults, so say which one should be different.
+
+**Rules**
+
+- The driver pays by cash, bKash or Nagad, straight to the owner. The website never touches this money, takes no share of it and makes no refund of it.
+- Each owner turns it on or off for each garage. It is off until they do.
+- A driver can have one booking at a time that is still to be paid at a garage.
+- The space is given free 30 minutes after the start, or at the end if that is sooner, unless the owner pressed "Driver is here" or "Payment received". That is a no-show.
+- After 2 no-shows in 90 days, a driver can only pay online.
+
+**Tasks**
+
+- **10B.1 Database.** In a new migration: a switch on the garage, a `payment_method` (`online` or `garage`) on the booking that cannot change later, the time the owner said the driver is here, and the time of a no-show. Add the payment status `paid_at_garage`. `paid` keeps its meaning: SSLCommerz confirmed the money. Let `guard_booking` confirm a booking that is not paid only when its method is `garage` and the garage allows it. Enforce one open booking for each driver, and the no-show limit, in the database too.
+- **10B.2 Booking.** `POST /v1/bookings` takes the method. A garage booking is confirmed at once, with no payment deadline to count down. It cannot be paid online: keep it out of `payment.v_payable_booking`. Cancelling before the start is free and asks for no refund.
+- **10B.3 Owner's buttons.** "Driver is here" and "Payment received", for bookings of the owner's own garages only, with ownership in the SQL. "Payment received" asks first, naming the amount, sets `paid_at_garage`, and records who pressed it and when. It works until 24 hours after the end. A second press changes nothing.
+- **10B.4 When time passes.** `Sweep` frees the space of a no-show, and stays safe with several copies running. A booking whose driver came is completed at its end, also when no payment was recorded: show "Payment not recorded", never "Paid".
+- **10B.5 Website, driver.** The booking form asks "Pay now" or "Pay at the garage", with the amount and the 30-minute rule in plain words. The booking says "Pay ৳X at the garage" until the owner records it, then "Paid at the garage".
+- **10B.6 Website, owner.** The switch in the garage form, and the two buttons on upcoming, active and recent bookings.
+- **10B.7 Without SSLCommerz.** When its keys are missing, the API says that online payment is not available, the form offers only the garage, and a garage that does not allow it says so before the driver fills in the form.
+- **10B.8 Reviews.** A completed booking can be reviewed when it is `paid` or `paid_at_garage`.
+
+An owner who forgets a button could lose a space that is in use, so make both buttons easy to find. Step 11 reminds the owner.
+
+**Verify**
+
+- [ ] No owner button, request or event except `payment.succeeded` can set `paid`
+- [ ] 40 parallel garage bookings for 2 spaces: exactly 2 succeed. Two at once by one driver: exactly 1
+- [ ] A no-show frees the space after 30 minutes, for a short booking at its end, and never after "Driver is here"
+- [ ] The third booking after 2 no-shows is refused with a clear message, and paying online still works
+- [ ] Another owner, a customer and a guest cannot press the owner's buttons
+- [ ] A garage booking never starts a payment or a refund, and every payment test of Step 9 still passes
+- [ ] With no SSLCommerz keys, a driver can book, park, be recorded as paid, and write a review
+- [ ] Quick audit passes for the booking form, the booking page, the owner's bookings and the garage form
+
+---
+
 ## Step 11: Home, dashboards and notifications
 
 **Goal:** both roles see what needs attention, and hear about it in time.
@@ -436,9 +478,9 @@ The database calculates averages and counts. Do not calculate them in Go or the 
 - **11.1 notification-service.** Read booking events and write in-app notifications for the customer and the owner. Build `dedupe_key` from the event, the recipient and the type, so a repeat sends nothing twice.
 - **11.2 Notification page.** Unread dot on the tab, live updates while the site is open, mark as read, and open the booking on tap.
 - **11.3 Email.** A closed website cannot show a notification. So also send a short email for: booking confirmed, booking cancelled, refund made, and new booking for the owner. Put the sender behind one interface, and write to a log when no email service is set up.
-- **11.4 Reminders.** Payment due in 5 minutes, booking starts in 30, booking ends in 15. Safe with several copies running.
+- **11.4 Reminders.** Payment due in 5 minutes, booking starts in 30, booking ends in 15. For the owner: a driver who pays at the garage started 15 minutes ago and neither button was pressed. Safe with several copies running.
 - **11.5 Customer home.** PRD 19.1 and 19.2, in the order given in the UI guide.
-- **11.6 Owner dashboard and earnings.** PRD 19.4 and 19.5. What needs action comes first. Count only verified payments, less refunds.
+- **11.6 Owner dashboard and earnings.** PRD 19.4 and 19.5. What needs action comes first. Count only verified payments, less refunds. Show money paid at the garage as a separate sum, "recorded by you", and never add the two.
 - **11.7 Admin endpoints.** With `RequireRole("admin")`: list and suspend garages and accounts, and list payments that need a person. Record every admin action in a table.
 
 Browser push notifications and rewards are not in this plan.

@@ -18,6 +18,7 @@ States: Not started, In progress, Partial, Done.
 | 8 | Booking | Done | 2026-12-31 |
 | 9 | Payment | Partial | |
 | 10 | Reviews | Done | 2026-12-31 |
+| 10B | Pay at the garage | Not started | |
 | 11 | Home, dashboards and notifications | Not started | |
 | 12 | Full mobile UI and speed audit | Not started | |
 | 13 | Full functional testing | Not started | |
@@ -38,6 +39,8 @@ States: Not started, In progress, Partial, Done.
 | Roles | One role per account | Default |
 | New garages | Live at once. An admin can suspend them. | Default |
 | Payment gateway | SSLCommerz | Default |
+| Pay at the garage | Added as Step 10B, before Step 11. The driver pays the owner directly by cash, bKash or Nagad. | User, 2026-12-31 |
+| Pay at the garage: rules | Off until the owner turns it on for a garage. One open booking for each driver. The space is freed 30 minutes after the start unless the owner recorded the driver or the money. Online payment only after 2 no-shows in 90 days. No commission. | Default |
 | Refund rules | All of the money goes back when a customer cancels before the start. A paid booking we cannot honour is always refunded in full. | User, 2026-12-31 |
 | Pilot payments | **Open. Needed before Step 14.** Test payments are recommended, so no real money moves. | |
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
@@ -58,7 +61,8 @@ States: Not started, In progress, Partial, Done.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
-- Before Step 11: say whether drivers may also **pay at the garage** (cash, bKash or Nagad straight to the owner, who then presses "Payment received"). Claude Code suggested it, because the user has no trade license for now and prefers other options than SSLCommerz. Not decided, not built, and not in the guide.
+- Before Step 15: say whether the website opens with payment at the garage only. The user has no trade license for now. Check with SSLCommerz whether a live account needs one. Step 15 still assumes live SSLCommerz keys.
+- Step 10B uses default rules (Decisions). Say so if one should be different.
 - To finish Step 9, at the latest before Step 13: put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env` (not into the chat), and say whether Claude Code may open a tunnel, so that SSLCommerz can reach this computer for the test.
 - `parking-dev` does not have the migrations `20261231000001_booking_views.sql`, `20261231000002_payments.sql` and `20261231000003_reviews.sql` yet. Say yes, and Claude Code pushes them.
 - Step 8 uses the five defaults on rewards, billing, payment deadline, overnight parking and roles. Say so if one should be different.
@@ -144,6 +148,7 @@ Steps 7 and 9 are still Partial. The user asked for this step knowing that.
 - Changed in the tests: the stand-in map hides a pin until it has a position, which had counted as a layout shift. The bookings test looks on later pages too, because old runs fill the first
 
 **For the next step**
+- Step 10B was added to the guide after this step, at the user's request. Nothing of it is built
 - `ReviewsButton` and `Stars` can be used on the dashboards
 - WebKit here: one worker and a few test files at a time
 
