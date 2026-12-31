@@ -57,7 +57,6 @@ States: Not started, In progress, Partial, Done.
 - A logo, if there is one. Until then the simple "P" mark is used.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
-- For Step 7, a Google Maps Demo Key, as `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` in `app/.env.local` and `GOOGLE_MAPS_SERVER_KEY` in `.env`. No map ID is needed: the code uses Google's `DEMO_MAP_ID` when it is empty.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
@@ -72,7 +71,8 @@ States: Not started, In progress, Partial, Done.
 - The browser's code gets `EXPO_PUBLIC_` settings when it is built, but the web server reads them when it runs. Set the same values for both, also in Step 14, or the two show different pages.
 - React's `useId` gives other values on the server than in the browser, because Expo starts the page inside `#root`. The development server warns about it. Production shows no error.
 
-- The map has never run with the real Google. Whether the website notices a used up quota is built from Google's documented behaviour and tested only with a stand-in.
+- Whether the website notices a used up Google quota is built from Google's documented behaviour and tested only with a stand-in.
+- On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
 - The Bookings button on an owner's garage opens the bookings page, which is empty until Step 8. The card has no button for reviews until Step 10.
 - Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
@@ -108,6 +108,27 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 7: Map tested with the real Google (2026-12-31) - Partial
+
+Left: the check on a real Android phone.
+
+**Done**
+- The user added a Maps Demo Key without billing. No code was changed.
+
+**Checks** (Chromium at 390×844, production build, local API, a temporary test that was removed)
+- Passed: the map with `DEMO_MAP_ID`, pins, a group, the garage sheet, and a new search after dragging. Nothing goes to Google before the map is opened, and its script loads once.
+- Passed: address search through our API, with suggestions and the position of the chosen place
+- Passed: the owner's picker: tap, drag, and a typed position
+- Passed: Google really refused a wrong key, and the website offered the list
+- Looked at by eye: map, sheet, picker, suggestions and the message without a map
+- Not run: a used up quota, WebKit with the real Google, a desktop size with the real Google, and a real phone
+
+**Different from the guide**
+- One demo key serves both the website and the server until billing is added
+
+**For the next step**
+- A demo key allows 100 requests a day for each Google service. Keep the automated tests on the stand-in.
 
 ### Step 2: Database, sign-up tested online (2026-12-31) - Done
 
