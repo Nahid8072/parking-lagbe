@@ -69,7 +69,7 @@ Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.loc
 
 ## Payments
 
-Payments go through SSLCommerz. Put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env`. Without them everything runs, but nobody can pay. SSLCommerz reports each payment to `API_URL`, which it cannot reach on your own computer. The payment is still found there, because payment-service also asks SSLCommerz itself.
+Payments go through SSLCommerz. Put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env`. Without them drivers can only pay at the garage, and a garage can be booked only after its owner has allowed that (Edit garage, Price and spaces). After changing the keys, run `docker compose up -d` again. SSLCommerz reports each payment to `API_URL`, which it cannot reach on your own computer. The payment is still found there, because payment-service also asks SSLCommerz itself.
 
 ### Payments that need a person
 
