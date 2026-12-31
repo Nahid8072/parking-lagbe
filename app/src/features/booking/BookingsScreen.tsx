@@ -15,7 +15,7 @@ import { keepInAddress } from '@/lib/address';
 import { formatBDT, formatDhaka } from '@/lib/format';
 import { space } from '@/theme';
 
-import { canCancel, paymentLabel, shortId, timesOf, useBookings, type Booking } from './api';
+import { canCancel, paymentText, shortId, timesOf, useBookings, type Booking } from './api';
 import { BookingList } from './BookingList';
 import { CancelButton } from './CancelButton';
 import { TabRow } from './TabRow';
@@ -84,7 +84,7 @@ function BookingCard({ booking: b }: { booking: Booking }) {
         <Txt variant="cardTitle">{formatBDT(b.total_price)}</Txt>
       </View>
       <Txt variant="small" color={pending ? 'warningText' : 'neutralText'}>
-        {pending ? `${paymentLabel[b.payment_status]}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : paymentLabel[b.payment_status]}
+        {pending ? `${paymentText(b)}. Pay by ${formatDhaka(b.payment_deadline, 'time')}` : paymentText(b)}
       </Txt>
       <View style={styles.buttons}>
         {pending ? (

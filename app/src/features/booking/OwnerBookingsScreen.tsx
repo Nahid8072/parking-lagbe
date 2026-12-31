@@ -12,7 +12,7 @@ import { keepInAddress } from '@/lib/address';
 import { formatBDT, formatDhaka } from '@/lib/format';
 import { space } from '@/theme';
 
-import { paymentLabel, shortId, timesOf, useOwnerBookings, type OwnerBooking, type OwnerList } from './api';
+import { paymentText, shortId, timesOf, useOwnerBookings, type OwnerBooking, type OwnerList } from './api';
 import { BookingList } from './BookingList';
 import { TabRow } from './TabRow';
 
@@ -69,7 +69,7 @@ function OwnerCard({ booking: b }: { booking: OwnerBooking }) {
       <View style={styles.row}>
         <Txt variant="cardTitle">{formatBDT(b.total_price)}</Txt>
         <Txt variant="small" color="neutralText">
-          {paymentLabel[b.payment_status]}
+          {paymentText(b)}
         </Txt>
       </View>
     </Card>

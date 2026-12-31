@@ -1,1 +1,1 @@
-export { default } from '@/features/booking/PayScreen';
+export { default } from '@/features/payment/PayScreen';

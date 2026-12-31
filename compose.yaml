@@ -76,7 +76,26 @@ services:
       - traefik.http.services.booking.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.booking.loadbalancer.healthcheck.interval=5s
 
-  # payment and notification follow the same pattern
+  payment:
+    <<: *service
+    build: { context: ./services, args: { SERVICE: payment } }
+    environment:
+      <<: *env
+      DATABASE_URL: ${PAYMENT_DATABASE_URL}
+      SSLCZ_BASE_URL: ${SSLCZ_BASE_URL}
+      SSLCZ_STORE_ID: ${SSLCZ_STORE_ID:-}
+      SSLCZ_STORE_PASSWORD: ${SSLCZ_STORE_PASSWORD:-}
+      API_URL: ${API_URL:-http://localhost:8000}
+      WEB_URL: ${WEB_URL:-http://localhost:8081}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.payment.rule=PathPrefix(`/v1/payments`)
+      - traefik.http.routers.payment.middlewares=cors
+      - traefik.http.services.payment.loadbalancer.server.port=8080
+      - traefik.http.services.payment.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.payment.loadbalancer.healthcheck.interval=5s
+
+  # notification follows the same pattern
 
 volumes:
   redis:

@@ -150,12 +150,28 @@ const made = execFileSync('docker', ['exec', '-i', 'supabase_db_parking-lagbe', 
     begin;
     alter table booking.bookings disable trigger user;
     delete from booking.booking_status_history where booking_id in (select id from booking.bookings where ${mine});
+    create temp table old on commit drop as select id from payment.payments where booking_id in (select id from booking.bookings where ${mine});
+    delete from payment.payment_events where payment_id in (select id from old);
+    delete from payment.refunds where payment_id in (select id from old);
+    delete from payment.payments where id in (select id from old);
     delete from booking.bookings where ${mine};
     insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time, hourly_rate, billable_hours, total_price, status, payment_status, payment_deadline, idempotency_key)
     select '${customerId}', g.id, '${vehicle.id}', v.s, v.e, g.price_per_hour, v.h, g.price_per_hour * v.h, v.state, v.paid, v.s, v.key
     from garage.garages g, (values ${rows.join(',')}) v(key, s, e, h, state, paid) where g.id = '${inGarage}';
+    -- A payment in every state. Refunds are not marked as tests, so payment-service leaves them alone.
+    create temp table pay on commit drop as
+      select p.*, gen_random_uuid() as id, b.id as booking_id, b.total_price from booking.bookings b
+      join (values ('verifying', 'pending', 'pending', null, null), ('failed', 'pending', 'failed', null, null), ('held', 'pending', 'pending', 'made for the audit', null),
+                   ('booked', 'confirmed', 'paid', null, null), ('twice', 'confirmed', 'paid', null, 'accepted'), ('late', 'expired', 'paid', null, 'accepted'))
+        p(name, key, status, why, refund) on b.idempotency_key = 'audit-' || p.key where b.user_id = '${customerId}';
+    insert into payment.payments (id, booking_id, user_id, provider, amount, status, is_test, review_reason, reviewed_at)
+      select id, booking_id, '${customerId}', 'sslcommerz', total_price, status, refund is null, why, case when why is not null then now() end from pay;
+    insert into payment.refunds (payment_id, amount, reason, status) select id, total_price, 'audit', refund from pay where refund is not null;
+    update booking.bookings b set paid_payment_id = pay.id from pay where b.id = pay.booking_id and pay.name = 'booked';
     alter table booking.bookings enable trigger user;
+    create temp table made as select 'payment-' || name as name, id from pay;
     commit;
+    select name || ' ' || id from made;
     select substr(idempotency_key, 7) || ' ' || id from booking.bookings where ${mine};
     select 'fullDay ' || ((now() at time zone 'Asia/Dhaka')::date + 3);`,
 }).toString();

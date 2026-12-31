@@ -7,7 +7,7 @@ import { stackOptions } from '@/lib/web';
 
 export default function CustomerLayout() {
   const session = useSession();
-  const showsBookings = usePathname().startsWith('/bookings');
+  const showsBookings = /^\/(bookings|payment)\b/.test(usePathname());
   return (
     <CustomerGuard>
       {session.status === 'user' && showsBookings && <LiveBookings userId={session.id} />}
