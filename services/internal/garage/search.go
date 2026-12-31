@@ -61,19 +61,12 @@ const (
 	listed      = 100
 	minRadius   = 200.0
 	maxRadius   = 25_000.0
-	daysAhead   = 90
 	cacheFor    = 20 * time.Second
 	badPosition = "Select a location in Bangladesh"
-	badPeriod   = "Choose a start and an end time"
 )
 
-// Bangladesh has one time zone, without summer time.
-var dhaka = time.FixedZone("Asia/Dhaka", 6*3600)
-
-type Period struct{ From, To time.Time }
-
 type Search struct {
-	Period
+	platform.Period
 	Lat, Lng, Radius float64
 	NearLat, NearLng float64 // where distances are measured from
 	Vehicle          string
@@ -81,31 +74,6 @@ type Search struct {
 	Amenities        []string
 	OnlyFree         bool
 	Sort             string
-}
-
-// readPeriod wants a time in the future, inside one day in Bangladesh.
-func readPeriod(q url.Values, now time.Time) (p Period, bad *platform.Problem) {
-	var err1, err2 error
-	p.From, err1 = time.Parse(time.RFC3339, q.Get("from"))
-	p.To, err2 = time.Parse(time.RFC3339, q.Get("to"))
-	if err1 != nil || err2 != nil {
-		return p, platform.Invalid(badPeriod)
-	}
-	if !p.To.After(p.From) {
-		return p, platform.Invalid("End time must be after start time")
-	}
-	// A minute of grace, for a phone whose clock is a little behind.
-	if p.From.Before(now.Add(-time.Minute)) {
-		return p, platform.Invalid("Start time must be in the future")
-	}
-	if p.From.After(now.AddDate(0, 0, daysAhead)) {
-		return p, platform.Invalid(fmt.Sprintf("Choose a day in the next %d days", daysAhead))
-	}
-	y, m, d := p.From.In(dhaka).Date()
-	if p.To.After(time.Date(y, m, d+1, 0, 0, 0, 0, dhaka)) {
-		return p, platform.Invalid("Choose a start and an end on the same day")
-	}
-	return p, nil
 }
 
 // readPlace rounds to 4 decimals, about 11 m. Then people in one spot share a cached
@@ -143,7 +111,7 @@ func readSearch(q url.Values, now time.Time) (s Search, bad *platform.Problem) {
 		}
 		s.Radius = math.Ceil(r/100) * 100
 	}
-	if s.Period, bad = readPeriod(q, now); bad != nil {
+	if s.Period, bad = platform.ReadPeriod(q, now); bad != nil {
 		return s, bad
 	}
 	if s.Vehicle = cmp.Or(q.Get("vehicle"), "car"); !vehicleTypes[s.Vehicle] {
@@ -312,7 +280,7 @@ type Details struct {
 	ImagePath    *string  `json:"image_path"`
 }
 
-func (s *Store) Details(ctx context.Context, id string, p Period) (Details, error) {
+func (s *Store) Details(ctx context.Context, id string, p platform.Period) (Details, error) {
 	return platform.Single[Details](s.DB.Query(ctx, `
 		select g.id::text, g.name, g.address, g.area, g.district, g.landmark, g.postal_code, g.latitude, g.longitude,
 		       g.price_per_hour::text, (g.price_per_hour * ceil(extract(epoch from ($3::timestamptz - $2::timestamptz)) / 3600))::text,

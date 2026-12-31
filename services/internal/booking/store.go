@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -41,14 +42,21 @@ type Booking struct {
 const columns = `id::text, garage_id::text, start_time, end_time, billable_hours::text,
 	total_price::text, currency, status, payment_status, payment_deadline`
 
-var ErrNotFound = platform.ErrNotFound
+var (
+	ErrNotFound = platform.ErrNotFound
+	// ErrKeyReused is a key that already made another booking. Answering with that one would
+	// tell the customer that a time is booked which is not.
+	ErrKeyReused = errors.New("the idempotency key belongs to another booking")
+	// ErrTooLate is a booking of the caller that has started or is over.
+	ErrTooLate = errors.New("the booking can no longer be cancelled")
+)
 
 // Create reserves a space. The database trigger does the locking and the capacity
 // check, so no code path can skip them. The price comes from the database, never
 // from the client. idemKey makes a retried tap return the first booking.
 func (s *Store) Create(ctx context.Context, userID, idemKey string, n NewBooking) (Booking, error) {
 	if b, err := s.byKey(ctx, userID, idemKey); err == nil {
-		return b, nil
+		return b, n.sameAs(b)
 	}
 	rows, err := s.DB.Query(ctx, `
 		insert into booking.bookings (user_id, garage_id, vehicle_id, start_time, end_time,
@@ -69,12 +77,20 @@ func (s *Store) Create(ctx context.Context, userID, idemKey string, n NewBooking
 	}
 	// A parallel retry with the same key may have won the race.
 	if b, e := s.byKey(ctx, userID, idemKey); e == nil {
-		return b, nil
+		return b, n.sameAs(b)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Booking{}, ErrNotFound
 	}
 	return Booking{}, err
+}
+
+func (n NewBooking) sameAs(b Booking) error {
+	near := func(x, y time.Time) bool { return x.Sub(y).Abs() < time.Millisecond } // the database keeps microseconds
+	if !strings.EqualFold(n.GarageID, b.GarageID) || !near(n.Start, b.Start) || !near(n.End, b.End) {
+		return ErrKeyReused
+	}
+	return nil
 }
 
 func (s *Store) byKey(ctx context.Context, userID, key string) (Booking, error) {
@@ -87,6 +103,7 @@ func (s *Store) byKey(ctx context.Context, userID, key string) (Booking, error) 
 }
 
 // Cancel only touches the caller's own booking. app.actor feeds the status history.
+// Cancelling twice is fine: the first answer may have been lost on the way.
 func (s *Store) Cancel(ctx context.Context, userID, bookingID, reason string) error {
 	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `select set_config('app.actor', $1, true)`, userID); err != nil {
@@ -96,10 +113,18 @@ func (s *Store) Cancel(ctx context.Context, userID, bookingID, reason string) er
 			set status = 'cancelled', cancelled_at = now(), cancellation_reason = $3
 			where id = $1::uuid and user_id = $2::uuid
 			  and status in ('pending_payment', 'confirmed') and start_time > now()`, bookingID, userID, reason)
-		if err == nil && tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if err != nil || tag.RowsAffected() == 1 {
+			return err
 		}
-		return err
+		var status string
+		err = tx.QueryRow(ctx, `select status from booking.bookings where id = $1::uuid and user_id = $2::uuid`, bookingID, userID).Scan(&status)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return ErrNotFound
+		case err != nil || status == "cancelled":
+			return err
+		}
+		return ErrTooLate
 	})
 }
 

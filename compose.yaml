@@ -70,7 +70,7 @@ services:
       PAYMENT_HOLD: ${PAYMENT_HOLD:-15m}
     labels:
       - traefik.enable=true
-      - traefik.http.routers.booking.rule=PathPrefix(`/v1/bookings`)
+      - traefik.http.routers.booking.rule=PathPrefix(`/v1/bookings`) || PathPrefix(`/v1/owner/bookings`)
       - traefik.http.routers.booking.middlewares=cors
       - traefik.http.services.booking.loadbalancer.server.port=8080
       - traefik.http.services.booking.loadbalancer.healthcheck.path=/healthz
