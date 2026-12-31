@@ -44,6 +44,7 @@ States: Not started, In progress, Partial, Done.
 | Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
 | Email sending service | **Open. Needed before Step 14.** | |
 | Passwords | At least 8 characters | Default |
+| Dev database | `parking-dev`, `snhsuojdaajsexcahibh`, in Tokyo (`ap-northeast-1`) | User, 2026-12-31 |
 | Website hosting | Vercel, deployed from `main` by its GitHub connection. This replaces the container in 14.2. The Go services still need a server. | User, 2026-12-29 |
 
 ## Waiting on the user
@@ -57,8 +58,7 @@ States: Not started, In progress, Partial, Done.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
-- For task 2.5, in the dashboard of `parking-dev` (`hxyzekmftvcxcuaxrmwb`): turn on the token hook `account.access_token_hook` under Authentication → Hooks, and set a long random password for each of the five `svc_` logins in the SQL editor.
-- `parking-dev` is in Ireland (`eu-west-1`), far from Dhaka. The guide asks for the region with the lowest delay. Keep it, or make a new project in Asia while this one is empty.
+- For task 2.5, in the dashboard of `parking-dev` (`snhsuojdaajsexcahibh`): turn on the token hook `account.access_token_hook` under Authentication → Hooks, and set a long random password for each of the five `svc_` logins in the SQL editor.
 
 ## Known problems
 
@@ -105,6 +105,22 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 2: Database, `parking-dev` moved to Asia (2026-12-31) - Partial
+
+**Done**
+- 2.5 The user replaced the project in Ireland with `snhsuojdaajsexcahibh` in Tokyo. The repository is linked to it and the six migrations are pushed. It was empty before. The ID in the entry below is no longer in use.
+
+**Checks**
+- Passed again, on the new project: every online check of the entry below
+- Not run: a sign-up and a token with `user_role` online (the hook is not turned on yet), and the Go services and website against this project
+- Not run: a measurement of the delay from Dhaka
+
+**Different from the guide**
+- Nothing new
+
+**For the next step**
+- Online commands need `--remote=snhsuojdaajsexcahibh`
 
 ### Step 2: Database, task 2.5 (2026-12-31) - Partial
 
