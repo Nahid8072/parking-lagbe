@@ -9,7 +9,7 @@ States: Not started, In progress, Partial, Done.
 | Step | Name | State | Finished |
 | --- | --- | --- | --- |
 | 1 | Project setup | Done | 2026-12-29 |
-| 2 | Database | Partial | |
+| 2 | Database | Done | 2026-12-31 |
 | 3 | Go services, Redis and gateway | Done | 2026-12-29 |
 | 4 | Website foundation and design system | Done | 2026-12-29 |
 | 5 | Sign-in, roles and profile | Done | 2026-12-29 |
@@ -44,6 +44,8 @@ States: Not started, In progress, Partial, Done.
 | Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
 | Email sending service | **Open. Needed before Step 14.** | |
 | Passwords | At least 8 characters | Default |
+| Dev database | `parking-dev`, `snhsuojdaajsexcahibh`, in Tokyo (`ap-northeast-1`) | User, 2026-12-31 |
+| Google Maps | A Maps Demo Key without billing for testing. Billing, restricted keys and daily quotas before real users (Step 14). | User, 2026-12-31 |
 | Website hosting | Vercel, deployed from `main` by its GitHub connection. This replaces the container in 14.2. The Go services still need a server. | User, 2026-12-29 |
 
 ## Waiting on the user
@@ -55,9 +57,10 @@ States: Not started, In progress, Partial, Done.
 - A logo, if there is one. Until then the simple "P" mark is used.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
-- For Step 7, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
+- Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
-- For task 2.5: the `parking-dev` project reference, and a yes to push the migrations to it.
+- Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
+- Vercel comes last, the user said on 2026-12-31. The Vercel items above can wait until then.
 
 ## Known problems
 
@@ -68,7 +71,8 @@ States: Not started, In progress, Partial, Done.
 - The browser's code gets `EXPO_PUBLIC_` settings when it is built, but the web server reads them when it runs. Set the same values for both, also in Step 14, or the two show different pages.
 - React's `useId` gives other values on the server than in the browser, because Expo starts the page inside `#root`. The development server warns about it. Production shows no error.
 
-- The map has never run with the real Google. Whether the website notices a used up quota is built from Google's documented behaviour and tested only with a stand-in.
+- Whether the website notices a used up Google quota is built from Google's documented behaviour and tested only with a stand-in.
+- On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
 - The Bookings button on an owner's garage opens the bookings page, which is empty until Step 8. The card has no button for reviews until Step 10.
 - Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
@@ -104,6 +108,79 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 7: Map tested with the real Google (2026-12-31) - Partial
+
+Left: the check on a real Android phone.
+
+**Done**
+- The user added a Maps Demo Key without billing. No code was changed.
+
+**Checks** (Chromium at 390×844, production build, local API, a temporary test that was removed)
+- Passed: the map with `DEMO_MAP_ID`, pins, a group, the garage sheet, and a new search after dragging. Nothing goes to Google before the map is opened, and its script loads once.
+- Passed: address search through our API, with suggestions and the position of the chosen place
+- Passed: the owner's picker: tap, drag, and a typed position
+- Passed: Google really refused a wrong key, and the website offered the list
+- Looked at by eye: map, sheet, picker, suggestions and the message without a map
+- Not run: a used up quota, WebKit with the real Google, a desktop size with the real Google, and a real phone
+
+**Different from the guide**
+- One demo key serves both the website and the server until billing is added
+
+**For the next step**
+- A demo key allows 100 requests a day for each Google service. Keep the automated tests on the stand-in.
+
+### Step 2: Database, sign-up tested online (2026-12-31) - Done
+
+**Done**
+- 2.5 The user turned on the token hook in `parking-dev`
+
+**Checks** (online, with two temporary accounts, deleted afterwards)
+- Passed: an account that asks for `admin` becomes a `user`, and one that asks for `owner` becomes an `owner`
+- Passed: new tokens contain `user_role`, are signed with ES256, and the Go middleware accepts them
+- Passed: signed in, the REST API still cannot read `profiles`, `garages`, `bookings` or `payments`
+- Not run: registering through the website with a real confirmation email. The accounts were made through the admin interface, which sends none.
+- Not run: the Go services with their `svc_` logins against this project
+
+**Different from the guide**
+- Nothing new
+
+**For the next step**
+- To delete an account, delete its `account.profiles` row before its `auth.users` row
+
+### Step 2: Database, `parking-dev` moved to Asia (2026-12-31) - Partial
+
+**Done**
+- 2.5 The user replaced the project in Ireland with `snhsuojdaajsexcahibh` in Tokyo. The repository is linked to it and the six migrations are pushed. It was empty before. The ID in the entry below is no longer in use.
+
+**Checks**
+- Passed again, on the new project: every online check of the entry below
+- Not run: a sign-up and a token with `user_role` online (the hook is not turned on yet), and the Go services and website against this project
+- Not run: a measurement of the delay from Dhaka
+
+**Different from the guide**
+- Nothing new
+
+**For the next step**
+- Online commands need `--remote=snhsuojdaajsexcahibh`
+
+### Step 2: Database, task 2.5 (2026-12-31) - Partial
+
+**Done**
+- 2.5 Linked the repository to `parking-dev` and pushed the six migrations, with the user's yes. The project was empty before. `seed.sql` was not pushed.
+
+**Checks** (online, read-only)
+- Passed: 6 migrations recorded, and 15 tables in 5 schemas, all with row level security and no access for `anon` or `authenticated`
+- Passed: the REST API with the publishable key cannot read `profiles`, `garages`, `bookings` or `payments`. Their schemas are not exposed.
+- Passed: the `booking.guard_booking` trigger is on, the `garage-images` bucket and the five `svc_` logins exist, the signing key is ES256, and email confirmation is on
+- Not run: a sign-up and a token with `user_role` online. The hook has to be turned on first.
+- Not run: the Go services and the website against `parking-dev`
+
+**Different from the guide**
+- Supabase CLI 3.8.0 uses the local database unless told otherwise. Online commands need `--remote=hxyzekmftvcxcuaxrmwb`, also `db push`.
+
+**For the next step**
+- The CLI labels `parking-dev` "production". That is its name for any hosted main project.
 
 ### Step 7: Map, location and discovery (2026-12-30) - Partial
 
