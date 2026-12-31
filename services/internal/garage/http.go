@@ -103,6 +103,8 @@ func Routes(s *Store, authn func(http.Handler) http.Handler, rdb *redis.Client, 
 		platform.WriteJSON(w, 200, at)
 	})
 
+	reviewRoutes(s, public, r.With(authn, auth.RequireRole("user"), platform.Limit(rdb, "review:write", platform.WritesPerUser, auth.UserID)))
+
 	// The owner's own garages.
 	r.Route("/v1/owner/garages", func(r chi.Router) {
 		r.Use(authn, auth.RequireRole("owner"))

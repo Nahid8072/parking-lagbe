@@ -31,11 +31,14 @@ type Details struct {
 	ImagePath      *string   `json:"image_path"`
 	VehicleNumber  *string   `json:"vehicle_number"`
 	PaidPaymentID  *string   `json:"paid_payment_id"` // the payment that confirmed this booking
-	Now            time.Time `json:"now"`             // to count down to the deadline, because a phone's clock can be wrong
+	ReviewRating   *int      `json:"review_rating"`   // of this customer's own review, or null
+	ReviewComment  *string   `json:"review_comment"`
+	Now            time.Time `json:"now"` // to count down to the deadline, because a phone's clock can be wrong
 }
 
 const selectDetails = `select ` + columns + `, hourly_rate::text, garage_name, garage_address, garage_area,
-	garage_district, latitude, longitude, image_path, vehicle_number, paid_payment_id::text, now() from booking.v_booking `
+	garage_district, latitude, longitude, image_path, vehicle_number, paid_payment_id::text,
+	review_rating, review_comment, now() from booking.v_booking `
 
 // Mine lists the caller's bookings, the latest start first. An empty status means all of
 // them. after is the last booking of the page before, or empty.

@@ -57,6 +57,10 @@ services:
       - traefik.enable=true
       - traefik.http.routers.garage.rule=PathPrefix(`/v1/owner/garages`) || PathPrefix(`/v1/garages`) || PathPrefix(`/v1/places`) || Path(`/v1/amenities`)
       - traefik.http.routers.garage.middlewares=cors
+      # One address under booking-service's prefix. The higher priority is asked first.
+      - traefik.http.routers.review.rule=PathRegexp(`^/v1/bookings/[^/]+/review$$`)
+      - traefik.http.routers.review.priority=1000
+      - traefik.http.routers.review.middlewares=cors
       - traefik.http.services.garage.loadbalancer.server.port=8080
       - traefik.http.services.garage.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.garage.loadbalancer.healthcheck.interval=5s
