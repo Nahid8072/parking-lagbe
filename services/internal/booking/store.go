@@ -152,14 +152,21 @@ func (s *Store) Sweep(ctx context.Context) error {
 // OnEvent confirms a booking when payment-service reports verified money.
 // If the booking can no longer be honoured it asks payment-service for a refund.
 func (s *Store) OnEvent(ctx context.Context, topic string, payload []byte) error {
-	if topic != "payment.succeeded" {
+	if topic != "payment.succeeded" && topic != "payment.refunded" {
 		return nil
 	}
 	var e struct {
-		PaymentID string `json:"payment_id"`
-		BookingID string `json:"booking_id"`
+		PaymentID     string `json:"payment_id"`
+		BookingID     string `json:"booking_id"`
+		PaymentStatus string `json:"payment_status"`
 	}
 	if err := json.Unmarshal(payload, &e); err != nil {
+		return err
+	}
+	if topic == "payment.refunded" {
+		// The refund of a second payment leaves the booking as it is: the first one paid for it.
+		_, err := s.DB.Exec(ctx, `update booking.bookings set payment_status = $3::text
+			where id = $1::uuid and paid_payment_id = $2::uuid`, e.BookingID, e.PaymentID, e.PaymentStatus)
 		return err
 	}
 	tag, err := s.DB.Exec(ctx, `update booking.bookings

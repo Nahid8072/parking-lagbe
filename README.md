@@ -57,9 +57,32 @@ node e2e/make-accounts.mjs
 AUDIT=quick npx playwright test
 ```
 
+The payment tests need a payment-service that uses the stand-in for SSLCommerz in [app/e2e/gateway.mjs](app/e2e/gateway.mjs). The tests start the stand-in themselves:
+
+```bash
+SSLCZ_BASE_URL=http://host.docker.internal:9555 SSLCZ_STORE_ID=stand-in SSLCZ_STORE_PASSWORD=stand-in WEB_URL=http://localhost:8090 docker compose up -d --build payment
+```
+
 The saved sign-ins last an hour. To sign in by hand, use the accounts at the top of [app/e2e/make-accounts.mjs](app/e2e/make-accounts.mjs).
 
 Settings: copy `.env.example` to `.env`, and `app/.env.example` to `app/.env.local`, with the publishable key that `npx supabase status` prints. Never commit the copies.
+
+## Payments
+
+Payments go through SSLCommerz. Put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env`. Without them everything runs, but nobody can pay. SSLCommerz reports each payment to `API_URL`, which it cannot reach on your own computer. The payment is still found there, because payment-service also asks SSLCommerz itself.
+
+### Payments that need a person
+
+Look at this list every day once real people pay. Each new entry is also an error in the log of payment-service, with the words "needs a person".
+
+```sql
+select * from payment.v_needs_person order by created_at;
+```
+
+- `payment`: SSLCommerz has money, but the amount is wrong, or it calls the payment risky. The booking was not confirmed. Look the `tran_id` up in the SSLCommerz panel, and return the money there. Then take it off the list: `update payment.payments set reviewed_at = now() where id = '...';`
+- `refund`: SSLCommerz refused a refund, or its answer was lost. It is never sent again by itself, because the money may already be on its way. Look in the panel first.
+  - The refund is there: `update payment.refunds set status = 'accepted', gateway_reference = '<its refund_ref_id>' where payment_id = '...';`
+  - It is not there: `update payment.refunds set status = 'waiting' where payment_id = '...';` sends it again.
 
 ## Deployment
 

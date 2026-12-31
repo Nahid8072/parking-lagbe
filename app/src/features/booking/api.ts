@@ -30,6 +30,8 @@ export type Booking = {
   longitude: number;
   image_path: string | null;
   vehicle_number: string | null;
+  /** The payment that confirmed this booking. */
+  paid_payment_id: string | null;
   /** The service's clock when it answered. */
   now: string;
 };
@@ -47,6 +49,13 @@ export const paymentLabel: Record<PaymentStatus, string> = {
   refunded: 'Refunded',
   partially_refunded: 'Partly refunded',
 };
+
+/** All of it goes back when a booking is cancelled, so "Paid" alone would worry people. */
+export const paymentText = (b: Pick<Booking, 'status' | 'payment_status'>) =>
+  b.status === 'cancelled' && b.payment_status === 'paid' ? 'Refund on its way' : paymentLabel[b.payment_status];
+
+/** Decided on 2026-12-31. The view payment.v_refundable_booking applies it. */
+export const refundRule = 'You can cancel until your booking starts and get all of your money back.';
 
 /** The part of the ID that people read out to each other. */
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();

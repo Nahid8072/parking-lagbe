@@ -16,7 +16,7 @@ States: Not started, In progress, Partial, Done.
 | 6 | Garage management | Done | 2026-12-29 |
 | 7 | Map, location and discovery | Partial | |
 | 8 | Booking | Done | 2026-12-31 |
-| 9 | Payment | Not started | |
+| 9 | Payment | Partial | |
 | 10 | Reviews | Not started | |
 | 11 | Home, dashboards and notifications | Not started | |
 | 12 | Full mobile UI and speed audit | Not started | |
@@ -38,7 +38,7 @@ States: Not started, In progress, Partial, Done.
 | Roles | One role per account | Default |
 | New garages | Live at once. An admin can suspend them. | Default |
 | Payment gateway | SSLCommerz | Default |
-| Refund rules | **Open. Needed before Step 9.** | |
+| Refund rules | All of the money goes back when a customer cancels before the start. A paid booking we cannot honour is always refunded in full. | User, 2026-12-31 |
 | Pilot payments | **Open. Needed before Step 14.** Test payments are recommended, so no real money moves. | |
 | Server and domain | **Open. Needed before Step 14.** Refunds need a fixed outgoing IP address. | |
 | Logo | A white "P" on purple, made in Step 4, until there is a real logo | Default |
@@ -58,7 +58,8 @@ States: Not started, In progress, Partial, Done.
 - In the Supabase dashboard of the dev project, under Authentication: add `https://<website address>/**` to the redirect addresses, set the site URL, keep "Confirm email" on, and set the shortest password to 8. The `/**` is needed, because the links carry where to return to.
 - The final terms and privacy notice, before real people register (14.4 and 15). `/terms` and `/privacy` show a short draft that says so.
 - Before Step 14, a Google Cloud project with billing: enable Maps JavaScript API, Places API (New) and Geocoding API. Make a key for the website, limited to its addresses and to Maps JavaScript; a key for the server, limited to its IP address and to Places and Geocoding; and a map ID. Set daily quotas of about 320 and a budget alert. The website key and map ID go into `app/.env.local` and Vercel, the server key (`GOOGLE_MAPS_SERVER_KEY`) into `.env`.
-- `parking-dev` does not have the new migration `20261231000001_booking_views.sql` yet. Say yes, and Claude Code pushes it.
+- For Step 9: put the sandbox `SSLCZ_STORE_ID` and `SSLCZ_STORE_PASSWORD` into `.env` (not into the chat), and say whether Claude Code may open a tunnel, so that SSLCommerz can reach this computer for the test.
+- `parking-dev` does not have the migrations `20261231000001_booking_views.sql` and `20261231000002_payments.sql` yet. Say yes, and Claude Code pushes them.
 - Step 8 uses the five defaults on rewards, billing, payment deadline, overnight parking and roles. Say so if one should be different.
 - For Step 7, on a real Android phone: location, and whether the map and the sheet react to the right gestures.
 - Before the Go services use `parking-dev`: set a long random password for each of the five `svc_` logins in its SQL editor. Not confirmed yet.
@@ -77,7 +78,9 @@ States: Not started, In progress, Partial, Done.
 - On a phone, the sheet of a garage with a photo covers its pin. `reveal()` in `GarageMap.tsx` moves the pin up by a fixed 35% of the map, and the sheet can be taller.
 - A photo that is replaced, or uploaded for a form that is never sent, stays in storage. Nothing removes it yet.
 - An owner's garage has no button for reviews until Step 10.
-- "Pay" opens a page that says payment is not ready. Step 9 builds it, so until then every booking expires unless it is cancelled.
+- SSLCommerz takes ৳10 to ৳500,000. A booking outside that cannot be paid, and a garage may charge less than ৳10 an hour.
+- Built from SSLCommerz's own libraries and general knowledge, not yet seen from the sandbox: the answers to a refund and to a question about a refund, and whether it accepts "Not given" as the phone number of someone without one.
+- A payment with a wrong amount or a risk mark, and a refund that was refused or whose answer was lost, wait for a person. Nobody is told except by the log of payment-service and `payment.v_needs_person` (README).
 - The owner's bookings refresh every 30 seconds. Only customers get a push.
 - Someone who is signed in on another device after "sign out on all devices" can use the API until their access token runs out, at most an hour. The same goes for a suspended account.
 
@@ -112,6 +115,35 @@ Entry format
 **For the next step**
 - Anything the next session must know, or "Nothing"
 -->
+
+### Step 9: Payment (2026-12-31) - Partial
+
+Left: a real sandbox payment. It needs the sandbox keys and a tunnel.
+
+**Done**
+- 9.1 to 9.3 payment-service (`services/internal/payment/`): starts a payment, sends the returning browser on to the website, and believes a notice only after asking SSLCommerz. New migration `20261231000002_payments.sql`
+- 9.4 `payment.succeeded` confirms the booking, tested through Redis
+- 9.5 Looks up payments without an answer by itself, also right when the customer returns
+- 9.6 Refunds, at most one for each payment, and the list `payment.v_needs_person`
+- 9.7 Pay page and `/payment/<id>` with a clear state for every outcome. The question before cancelling names the refund
+
+**Checks** (local database, services in Docker, production build, `app/e2e/gateway.mjs` in place of SSLCommerz)
+- Passed: all 32 Go tests, none skipped, and `go vet`. They cover success, failure, wrong amount, wrong currency, risky, repeated notices, gateway down, forged notices and returns, late payments with and without a free space, and a second payment refunded once
+- Passed: all 14 payment tests in the browser, Chromium and WebKit: closing the page, Back, a lost notice, two tabs, paying after the deadline
+- Passed: quick audit of the payment and booking pages in Chromium and WebKit. Payment pages looked at by eye: 390, 320 and 1366 px, Chromium
+- Passed: the 72 older browser tests in Chromium and WebKit, `tsc`, `expo lint`, `expo install --check`
+- Passed: the store password is in no container log. No real one exists yet; commits hold only the stand-in's made-up words. A Go test checks errors and the database
+- First page: 484 KB of JavaScript with gzip (was 482, limit 550)
+- Failed at first: WebKit payment tests, twice, and one Chromium audit page. The computer was out of memory ("cannot allocate memory"). Run one at a time they passed, and the last two to fail then passed 5 times each
+- Not run: a real sandbox payment or refund, CI, `go test -race` (no C compiler here), `supabase db reset` with the new migration (it was applied to the existing local database), and a real phone
+
+**Different from the guide**
+- `tran_id` is the first 30 hex characters of the payment's ID, because SSLCommerz allows 30
+- The SSLCommerz documentation site refuses automated reading, so their official libraries on GitHub were used
+
+**For the next step**
+- To finish: keys in `.env`, a tunnel to port 8000 with its address as `API_URL`, then pay, fail, cancel and refund once each, and compare the answers with `sslcommerz.go`
+- The payment tests need payment-service started with the stand-in's address (README)
 
 ### Step 8: Booking (2026-12-31) - Done
 

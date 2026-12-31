@@ -99,7 +99,7 @@ PRD section 36 leaves these open. These are the defaults and the reasons. The li
 | Payment gateway | SSLCommerz first, because one integration covers cards and mobile wallets |
 | Amenities | Normalised tables |
 | Repository | One repository for everything |
-| **Refund percentages** | **No default. The PRD says not to build these until approved, so decide before Step 9.** |
+| Refunds | All of it back when a customer cancels before the start (user, 2026-12-31) |
 
 ## Cost
 

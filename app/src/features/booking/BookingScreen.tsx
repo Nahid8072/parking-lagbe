@@ -9,15 +9,16 @@ import { Page } from '@/components/ui/Page';
 import { Loading, Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Txt } from '@/components/ui/Txt';
+import { usePaymentsOf } from '@/features/payment/api';
 import { hours } from '@/features/search/period';
 import { ApiError, errorText } from '@/lib/errors';
 import { formatBDT, formatDhaka } from '@/lib/format';
-import { useSecond } from '@/lib/useNow';
 import { space } from '@/theme';
 
-import { canCancel, deadlineHere, paymentLabel, shortId, timesOf, useBooking, type Booking, type BookingStatus } from './api';
+import { canCancel, deadlineHere, paymentText, shortId, timesOf, useBooking, type Booking, type BookingStatus } from './api';
 import { CancelButton } from './CancelButton';
 import { Lines } from './Lines';
+import { TimeLeft } from './TimeLeft';
 
 const back = '/bookings' as Href;
 
@@ -68,6 +69,15 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
   const over = b.status === 'expired' || b.status === 'cancelled' || b.status === 'completed';
   const minutes = (Date.parse(b.end_time) - Date.parse(b.start_time)) / 60_000;
   const billed = Number(b.billable_hours);
+  // Money that came too late, or that a person has to look at, is known only to payment-service.
+  const { data } = usePaymentsOf(b.id, b.payment_status === 'pending');
+  const payment = data?.payments.some((p) => p.refund === 'started')
+    ? 'Refund on its way'
+    : data?.payments.some((p) => p.refund === 'done')
+      ? 'Refunded'
+      : data?.payments.some((p) => p.held)
+        ? 'We are checking your payment'
+        : paymentText(b);
   return (
     <Page
       title={titles[b.status]}
@@ -103,7 +113,7 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
           ['Vehicle', b.vehicle_number],
           ['Price per hour', formatBDT(b.hourly_rate)],
           ['Total', formatBDT(b.total_price)],
-          ['Payment', paymentLabel[b.payment_status]],
+          ['Payment', payment],
           ['Pay by', pending ? formatDhaka(b.payment_deadline) : null],
         ]}
       />
@@ -113,24 +123,6 @@ function Loaded({ booking: b, loadedAt }: { booking: Booking; loadedAt: number }
   );
 }
 
-/** Only shows the time. The service ends the booking, and then this page changes. */
-function TimeLeft({ until }: { until: number }) {
-  const now = useSecond();
-  const left = now && Math.max(0, Math.ceil((until - now) / 1000));
-  if (now && !left) return <Txt color="dangerText">Payment deadline has passed</Txt>;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const h = Math.floor(left / 3600);
-  return (
-    <View>
-      <Txt variant="title" role="timer" aria-label="Time left to pay" style={styles.digits}>
-        {now ? `${h ? `${h}:` : ''}${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : ' '}
-      </Txt>
-      <Txt>left to pay. After that the space is free for others.</Txt>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   loading: { gap: space.lg },
-  digits: { fontVariant: ['tabular-nums'] },
 });

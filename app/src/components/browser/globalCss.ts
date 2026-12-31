@@ -57,6 +57,8 @@ ${tablet} { [data-overlay=full] [data-panel] { container-type: normal; } [data-p
 [data-enter][data-enter] { animation: page-in ${durations.page}ms ${curves.out}; }
 [data-shimmer][data-shimmer] { animation: shimmer ${durations.shimmer}ms ease-in-out infinite alternate; }
 [data-spin][data-spin] { animation: spin ${durations.spin}ms linear infinite; }
+[data-tick] path { stroke-dasharray: 1; animation: tick ${durations.tick}ms ${curves.out}; }
+@keyframes tick { from { stroke-dashoffset: 1; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes shimmer { to { opacity: 0.45; } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -95,5 +97,5 @@ ${desktop} { [data-toasts] { bottom: ${space.xl}px; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  [data-enter][data-enter], [data-panel], [data-backdrop], [data-toast], [data-shimmer][data-shimmer], [data-spin][data-spin] { animation: none !important; }
+  [data-enter][data-enter], [data-panel], [data-backdrop], [data-toast], [data-shimmer][data-shimmer], [data-spin][data-spin], [data-tick] path { animation: none !important; }
 }`;
